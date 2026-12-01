@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <div class="relative h-[9.75rem] overflow-hidden">
+    <div class="relative h-[8.5rem] overflow-hidden short:h-[7.75rem]">
       <Transition name="landing-preview-swap">
         <!-- Home -->
         <div v-if="mode === 'home'" key="home" class="absolute inset-0 space-y-2 p-2.5">
@@ -114,7 +114,7 @@ onBeforeUnmount(() => {
             <p class="truncate text-[10px] font-semibold">Sample: Website launch</p>
             <span class="rounded bg-muted px-1 text-[8px] font-semibold text-muted-foreground">DEMO</span>
           </div>
-          <div class="grid h-[7.5rem] grid-cols-3 gap-1.5">
+          <div class="grid h-[6.35rem] grid-cols-3 gap-1.5 short:h-[5.75rem]">
             <section class="flex min-w-0 flex-col gap-1 rounded-md bg-muted/50 p-1">
               <p class="px-0.5 text-[9px] font-semibold text-muted-foreground">To do</p>
               <article

@@ -43,18 +43,18 @@ const primaryLabel = computed(() => (auth.isAuthenticated ? 'Open workspace' : '
       </Button>
     </template>
 
-    <div class="space-y-4 text-center">
-      <div class="space-y-1.5">
+    <div class="space-y-3 text-center short:space-y-2.5">
+      <div class="space-y-1">
         <p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">Vector</p>
-        <h1 class="text-2xl font-semibold tracking-tight sm:text-[1.65rem]">Start your workday</h1>
-        <p class="text-sm leading-relaxed text-muted-foreground">
+        <h1 class="text-xl font-semibold tracking-tight sm:text-[1.5rem]">Start your workday</h1>
+        <p class="text-[13px] leading-snug text-muted-foreground sm:text-sm">
           Free includes standup, tasks, chat and meetings. No card needed.
         </p>
       </div>
 
-      <LandingAppPreview class="mx-auto w-full max-w-[22rem]" />
+      <LandingAppPreview class="mx-auto w-full max-w-[20rem]" />
 
-      <div class="flex flex-col gap-2.5">
+      <div class="flex flex-col gap-2">
         <Button variant="brand" size="lg" class="w-full" as-child>
           <RouterLink :to="primaryCta">{{ primaryLabel }} <ArrowRight /></RouterLink>
         </Button>
@@ -70,7 +70,7 @@ const primaryLabel = computed(() => (auth.isAuthenticated ? 'Open workspace' : '
         </Button>
       </div>
 
-      <nav class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Explore">
+      <nav class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:text-xs" aria-label="Explore">
         <button type="button" class="hover:text-foreground hover:underline" @click="tourOpen = true">Watch tour</button>
         <span aria-hidden="true">·</span>
         <RouterLink :to="{ name: 'workday-preview' }" class="hover:text-foreground hover:underline">Workday preview</RouterLink>

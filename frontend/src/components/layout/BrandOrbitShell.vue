@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { Bot, CalendarSync, Check, MessageCircle, Sparkles, ThumbsUp, Zap } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch, type Component } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppLogo from '@/components/layout/AppLogo.vue'
 import FeaturePreview from '@/components/layout/FeaturePreview.vue'
@@ -15,7 +15,7 @@ import { useShowcaseTeam } from '@/composables/useShowcaseTeam'
  * Same rich brand stage as the sign-in page: gradient, grid, radar, floating feature cards.
  * `disc` — circular glass (landing). `sheet` — wide glass panel for longer pages.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     variant?: 'disc' | 'sheet'
     /** Feature radar ring. Off = keep floating cards/chips only (Workday / Privacy). */
@@ -61,11 +61,11 @@ const NEARBY = computed<Nearby[]>(() => NEARBY_SLOTS.map((slot, index) => ({ ...
 const AVATAR_RADIUS = 30
 
 const PREVIEWS: { kind: PreviewKind; height: number; spot: [number, number] }[] = [
-  { kind: 'board', height: 132, spot: [-1, -0.36] },
-  { kind: 'reports', height: 116, spot: [1, -0.36] },
-  { kind: 'chat', height: 118, spot: [1.04, 0.05] },
-  { kind: 'calendar', height: 126, spot: [-1.02, 0.34] },
-  { kind: 'meeting', height: 134, spot: [1.06, 0.4] },
+  { kind: 'board', height: 132, spot: [-0.92, -0.34] },
+  { kind: 'reports', height: 116, spot: [0.92, -0.34] },
+  { kind: 'chat', height: 118, spot: [0.94, 0.04] },
+  { kind: 'calendar', height: 126, spot: [-0.94, 0.32] },
+  { kind: 'meeting', height: 134, spot: [0.96, 0.36] },
 ]
 const PREVIEW_WIDTH = 176
 const ZOOMS = [1, 0.85, 0.72, 0.6]
@@ -95,6 +95,8 @@ const around = (x: number, y: number, halfWidth: number, halfHeight: number): Bo
 
 const stageEl = ref<HTMLElement>()
 const radarEl = ref<HTMLElement>()
+const cardEl = ref<HTMLElement>()
+const cardBodyEl = ref<HTMLElement>()
 const placements = ref<Placement[]>([])
 const offStage = ref(new Set<string>())
 
@@ -178,11 +180,36 @@ function arrange() {
   offStage.value = away
 }
 
-useResizeObserver([stageEl, radarEl], () => arrange())
+/** Scale disc content so landing panels fit the glass without an inner scrollbar. */
+function fitOrbitCard() {
+  const card = cardEl.value
+  const body = cardBodyEl.value
+  if (!card || !body || isPhone.value || props.variant === 'sheet') {
+    card?.style.removeProperty('--compact')
+    return
+  }
+  card.style.setProperty('--compact', '1')
+  void card.offsetHeight
+  const room = card.clientHeight * 0.88
+  const need = body.scrollHeight
+  if (need <= room || room <= 0) return
+  const scale = Math.min(1, Math.max(0.68, room / need))
+  card.style.setProperty('--compact', String(Number(scale.toFixed(3))))
+}
+
+useResizeObserver([stageEl, radarEl], () => {
+  arrange()
+  void nextTick(fitOrbitCard)
+})
+useResizeObserver([cardEl, cardBodyEl], () => void nextTick(fitOrbitCard))
 watch(portraits, () => arrange())
 onMounted(() => {
   arrange()
-  void document.fonts?.ready.then(arrange)
+  void nextTick(fitOrbitCard)
+  void document.fonts?.ready.then(() => {
+    arrange()
+    fitOrbitCard()
+  })
 })
 
 const STRIP = computed(() =>
@@ -192,7 +219,7 @@ const place = (x: number, y: number) => ({ left: `calc(50% + var(--radar) * ${x}
 </script>
 
 <template>
-  <div class="orbit-shell relative flex min-h-dvh flex-col overflow-x-hidden bg-background lg:h-dvh lg:overflow-hidden lg:bg-brand">
+  <div class="orbit-shell relative flex min-h-dvh flex-col overflow-x-hidden bg-background md:h-dvh md:max-h-dvh md:overflow-hidden lg:bg-brand">
     <div class="pointer-events-none absolute inset-0 hidden lg:block dark:opacity-55" aria-hidden="true">
       <div
         class="absolute inset-0"
@@ -230,7 +257,7 @@ const place = (x: number, y: number) => ({ left: `calc(50% + var(--radar) * ${x}
 
     <div
       ref="stageEl"
-      class="orbit-stage relative z-10 flex min-h-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_var(--radar)_minmax(0,1fr)] lg:gap-4 lg:px-6 xl:px-10"
+      class="orbit-stage relative z-10 flex min-h-0 flex-1 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_var(--radar)_minmax(0,1fr)] lg:gap-4 lg:px-6 xl:px-10"
     >
       <aside
         class="relative hidden min-h-0 flex-col justify-center gap-10 py-6 text-white short:gap-6 lg:col-start-1 lg:row-start-1 lg:flex"
@@ -357,14 +384,15 @@ const place = (x: number, y: number) => ({ left: `calc(50% + var(--radar) * ${x}
         </div>
       </div>
 
-      <main class="relative z-10 flex w-full min-h-0 flex-col px-4 pb-4 sm:px-12 lg:col-[2/3] lg:row-[1/2] lg:overflow-y-auto lg:px-0 lg:py-6">
-        <div class="flex flex-1 flex-col items-center justify-center py-3 short:py-2 sm:py-6 lg:py-0">
+      <main class="relative z-10 flex w-full min-h-0 flex-col overflow-hidden px-4 pb-4 sm:px-12 lg:col-[2/3] lg:row-[1/2] lg:px-0 lg:py-2">
+        <div class="flex flex-1 flex-col items-center justify-center py-3 short:py-2 sm:py-4 lg:py-0">
           <div
+            ref="cardEl"
             class="w-full lg:text-card-foreground"
             :class="variant === 'sheet' ? 'orbit-card orbit-card--sheet sm:max-w-[22rem]' : 'orbit-card sm:max-w-[22rem]'"
           >
             <span class="orbit-card-sheen" aria-hidden="true" />
-            <div class="orbit-card-body" :class="variant === 'sheet' && 'orbit-card-body--sheet'">
+            <div ref="cardBodyEl" class="orbit-card-body" :class="variant === 'sheet' && 'orbit-card-body--sheet'">
               <slot />
             </div>
           </div>
@@ -531,25 +559,29 @@ const place = (x: number, y: number) => ({ left: `calc(50% + var(--radar) * ${x}
 
 @media (min-width: 64rem) {
   .orbit-stage {
-    --radar: min(48rem, calc(100dvh - 6.5rem), calc(100vw - 32rem));
-    --disc: calc(var(--radar) * 0.78);
+    /* Keep side room for floaters so the orbit fits one viewport with no page scroll. */
+    --radar: min(44rem, calc(100dvh - 7rem), calc(100vw - 34rem));
+    --disc: calc(var(--radar) * 0.82);
   }
   .radar-frame-small {
     display: none;
   }
 }
+@media (min-width: 64rem) and (max-height: 900px) {
+  .orbit-stage {
+    --disc: calc(var(--radar) * 0.86);
+  }
+}
 @media (min-width: 64rem) and (max-height: 760px) {
   .orbit-stage {
-    --disc: calc(var(--radar) * 0.8);
-    --compact: 0.86;
+    --disc: calc(var(--radar) * 0.9);
   }
 }
 @media (min-width: 40rem) and (max-width: 63.99rem) {
   .orbit-stage {
-    --radar: max(34rem, min(44rem, calc(100vw - 2rem), calc(100dvh - 8.5rem)));
-    --disc: calc(var(--radar) * 0.8);
+    --radar: min(40rem, calc(100vw - 2rem), calc(100dvh - 7.5rem));
+    --disc: calc(var(--radar) * 0.82);
     --compact: 0.9;
-    min-height: calc(var(--radar) + 1rem);
   }
   .radar-frame-small {
     display: flex;
@@ -587,10 +619,15 @@ const place = (x: number, y: number) => ({ left: `calc(50% + var(--radar) * ${x}
 }
 .orbit-card-body {
   zoom: var(--compact, 1);
-  width: calc(var(--disc) * 0.65 / var(--compact, 1));
-  max-height: calc(var(--disc) * 0.9 / var(--compact, 1));
+  width: calc(var(--disc) * 0.68 / var(--compact, 1));
+  max-height: calc(var(--disc) * 0.88 / var(--compact, 1));
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 0.5rem 0.25rem;
+  padding: 0.35rem 0.2rem;
+  scrollbar-width: none;
+}
+.orbit-card-body::-webkit-scrollbar {
+  display: none;
 }
 .orbit-card-body--sheet {
   width: calc(var(--disc) * 0.78 / var(--compact, 1));
