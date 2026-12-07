@@ -12,7 +12,8 @@ import {
   publicSso,
 } from '../organizations/organization-sso.js';
 import { describeSession } from './auth.service.js';
-import { isLoginOAuthState, signAccessToken, signLoginOAuthState, signMfaToken, verifyAccessToken } from './token.js';
+import { startSession } from './session.service.js';
+import { isLoginOAuthState, signLoginOAuthState, signMfaToken, verifyAccessToken } from './token.js';
 import { resolveOrganization } from '../organizations/organization-access.js';
 import { logAuthForUser } from '../workspace/workspace-audit.service.js';
 
@@ -395,7 +396,7 @@ export async function completeOAuthLogin(provider, { code, state, error }, audit
   }
 
   await user.update({ lastSeenAt: new Date() });
-  const token = signAccessToken(user);
+  const { token } = await startSession(user, { ...auditMeta, method });
   void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: false, ...auditMeta } });
   return appUrl(`/login?oauthToken=${encodeURIComponent(token)}&redirect=${encodeURIComponent(redirect)}`);
 }

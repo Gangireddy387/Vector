@@ -5,6 +5,7 @@
 import { sequelize } from './connection.js';
 import { User } from '../modules/users/user.model.js';
 import { ApiToken } from '../modules/auth/api-token.model.js';
+import { UserSession } from '../modules/auth/user-session.model.js';
 import { ScimToken } from '../modules/scim/scim-token.model.js';
 import { WebhookEndpoint } from '../modules/webhooks/webhook.model.js';
 import { EmbedApp } from '../modules/embed/embed-app.model.js';
@@ -385,6 +386,10 @@ User.hasMany(PushSubscription, { as: 'pushSubscriptions', foreignKey: 'userId', 
 User.hasMany(ApiToken, { as: 'apiTokens', foreignKey: 'userId', ...cascade });
 ApiToken.belongsTo(User, { as: 'user', foreignKey: 'userId' });
 
+// Signed-in browsers/devices (listed in Settings → Security; each can be signed out on its own)
+User.hasMany(UserSession, { as: 'sessions', foreignKey: 'userId', ...cascade });
+UserSession.belongsTo(User, { as: 'user', foreignKey: 'userId' });
+
 // Organization SCIM tokens (IdP user provisioning)
 Organization.hasMany(ScimToken, { as: 'scimTokens', foreignKey: 'organizationId', ...cascade });
 ScimToken.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
@@ -409,6 +414,7 @@ export {
   sequelize,
   User,
   ApiToken,
+  UserSession,
   ScimToken,
   WebhookEndpoint,
   EmbedApp,

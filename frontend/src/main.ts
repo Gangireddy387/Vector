@@ -48,6 +48,7 @@ async function bootstrap() {
   app.use(router)
   await router.isReady()
   app.mount('#app')
+  removeBootSplash()
 
   // Older builds used a broad `vector-api` cache; remove leftovers. Do not clear `vector-critical-get`
   // here — that short-lived NetworkFirst cache is what lets Home/Inbox reopen offline.
@@ -70,4 +71,26 @@ async function bootstrap() {
   })
 }
 
-void bootstrap()
+/** The first-paint loader in index.html fades out once the app is on screen. */
+function removeBootSplash() {
+  const splash = document.getElementById('boot-splash')
+  if (!splash) return
+  splash.classList.add('is-leaving')
+  window.setTimeout(() => splash.remove(), 500)
+}
+
+/** If the app cannot start at all, say so on the loader instead of spinning forever. */
+function showBootFailure() {
+  const splash = document.getElementById('boot-splash')
+  if (!splash) return
+  splash.classList.add('is-failed')
+  const title = document.getElementById('boot-splash-title')
+  const subtitle = document.getElementById('boot-splash-subtitle')
+  if (title) title.textContent = 'Vector could not start'
+  if (subtitle) subtitle.textContent = 'Check your connection and reload the page.'
+}
+
+bootstrap().catch((error) => {
+  console.error('[app] failed to start:', error)
+  showBootFailure()
+})

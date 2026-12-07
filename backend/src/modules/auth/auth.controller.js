@@ -1,8 +1,9 @@
 import * as apiTokenService from './api-token.service.js';
 import * as authService from './auth.service.js';
+import * as sessionService from './session.service.js';
 import { logAuthForUser, requestAuditMeta } from '../workspace/workspace-audit.service.js';
 
-export const register = async (req, res) => res.status(201).json(await authService.register(req.body));
+export const register = async (req, res) => res.status(201).json(await authService.register(req.body, requestAuditMeta(req)));
 export const login = async (req, res) => res.json(await authService.login(req.body, requestAuditMeta(req)));
 export const verifyMfaLogin = async (req, res) => res.json(await authService.verifyMfaLogin(req.body, requestAuditMeta(req)));
 export const me = async (req, res) =>
@@ -13,11 +14,11 @@ export const forgotPassword = async (req, res) => {
   res.json({ message: 'A reset link is on its way.' });
 };
 
-export const resetPassword = async (req, res) => res.json(await authService.resetPassword(req.body));
-export const acceptInvite = async (req, res) => res.json(await authService.acceptInvite(req.body));
+export const resetPassword = async (req, res) => res.json(await authService.resetPassword(req.body, requestAuditMeta(req)));
+export const acceptInvite = async (req, res) => res.json(await authService.acceptInvite(req.body, requestAuditMeta(req)));
 export const acceptInviteQuick = async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(await authService.acceptInviteQuick(req.body));
+  res.json(await authService.acceptInviteQuick(req.body, requestAuditMeta(req)));
 };
 export const updateProfile = async (req, res) => {
   const user = await authService.updateProfile(req.user, req.body);
@@ -25,8 +26,30 @@ export const updateProfile = async (req, res) => {
 };
 
 /** Other sessions are signed out; this one continues with the returned token. */
-export const changePassword = async (req, res) => res.json(await authService.changePassword(req.user, req.body));
-export const revokeOtherSessions = async (req, res) => res.json(await authService.revokeOtherSessions(req.user, requestAuditMeta(req)));
+export const changePassword = async (req, res) =>
+  res.json(await authService.changePassword(req.user, req.body, { sessionId: req.sessionId, meta: requestAuditMeta(req) }));
+export const revokeOtherSessions = async (req, res) =>
+  res.json(await authService.revokeOtherSessions(req.user, requestAuditMeta(req), req.sessionId));
+
+/** The signed-in devices. An older token (no session id yet) is upgraded: the response then carries a new `token`. */
+export const listSessions = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await sessionService.listSessions(req.user, { currentSessionId: req.sessionId, meta: requestAuditMeta(req) }));
+};
+export const revokeSession = async (req, res) => {
+  const result = await sessionService.revokeSession(req.user, req.params.sessionId, req.sessionId);
+  void logAuthForUser(req.user.id, {
+    action: 'auth.session_revoked',
+    meta: {
+      sessionId: req.params.sessionId,
+      device: result.device,
+      deviceIp: result.publicIp ?? result.ip,
+      deviceLocation: result.location,
+      ...requestAuditMeta(req),
+    },
+  });
+  res.json({ revoked: true });
+};
 
 export const setupMfa = async (req, res) => {
   res.set('Cache-Control', 'no-store');

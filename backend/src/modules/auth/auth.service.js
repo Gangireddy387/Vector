@@ -16,7 +16,8 @@ import {
   encryptSecret,
   verifyTotp,
 } from './mfa.js';
-import { createOneTimeToken, hashOneTimeToken, isMfaToken, isRevoked, signAccessToken, signMfaToken, verifyAccessToken } from './token.js';
+import { revokeOtherSessionRows, startSession } from './session.service.js';
+import { createOneTimeToken, hashOneTimeToken, isMfaToken, isRevoked, signMfaToken, verifyAccessToken } from './token.js';
 import { listMyOrganizations, resolveOrganization, toPublicOrganization } from '../organizations/index.js';
 import { assertPasswordLoginAllowed } from '../organizations/organization-sso.js';
 import { checkSlug, createOrganization } from '../organizations/organization.service.js';
@@ -67,10 +68,12 @@ export async function describeSession(user, membership, memberships) {
   };
 }
 
-const buildSession = async (user) => {
+/** Signs the person in on this browser/device: records it in their session list and returns the app's session state. */
+const buildSession = async (user, meta = {}) => {
   await user.update({ lastSeenAt: new Date() });
   const { membership, memberships } = await resolveOrganization(user, user.lastOrganizationId);
-  return { token: signAccessToken(user), ...(await describeSession(user, membership, memberships)) };
+  const { token } = await startSession(user, meta);
+  return { token, ...(await describeSession(user, membership, memberships)) };
 };
 
 /**
@@ -78,7 +81,7 @@ const buildSession = async (user) => {
  * invitation can only be claimed through the invitation link (it proves the person owns the mailbox), and the portal
  * owner's email is reserved for the account created from the server's configuration.
  */
-export async function register({ name, email, password, organizationName, organizationSlug }) {
+export async function register({ name, email, password, organizationName, organizationSlug }, meta = {}) {
   await assertPasswordLoginAllowed(email);
   if (config.superAdmin.email && email.toLowerCase() === config.superAdmin.email) throw ApiError.conflict('An account with this email already exists');
   const existing = await User.findOne({ where: { email } });
@@ -94,7 +97,7 @@ export async function register({ name, email, password, organizationName, organi
 
   const user = await User.create({ name, email, passwordHash: await hashPassword(password), avatarColor: pickAvatarColor(email) });
   await createOrganization(user, { name: organizationName, slug: address.slug });
-  return buildSession(user);
+  return buildSession(user, { ...meta, method: 'password' });
 }
 
 export async function login({ email, password }, auditMeta = {}) {
@@ -108,7 +111,7 @@ export async function login({ email, password }, auditMeta = {}) {
   if (user.mfaEnabled && user.mfaSecret) {
     return { mfaRequired: true, mfaToken: signMfaToken(user, { method: 'password' }) };
   }
-  const session = await buildSession(user);
+  const session = await buildSession(user, { ...auditMeta, method: 'password' });
   void logAuthForUser(user.id, { action: 'auth.login', meta: { method: 'password', mfa: false, ...auditMeta } });
   return session;
 }
@@ -142,13 +145,13 @@ export async function verifyMfaLogin({ mfaToken, code, recoveryCode }, auditMeta
     const remaining = consumeRecoveryCode(user.mfaRecoveryCodes, recoveryCode);
     if (!remaining) throw ApiError.unauthorized('That recovery code is invalid or already used');
     await user.update({ mfaRecoveryCodes: remaining });
-    const session = await buildSession(user);
+    const session = await buildSession(user, { ...auditMeta, method });
     void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, recovery: true, ...auditMeta } });
     return session;
   }
   const secret = decryptSecret(user.mfaSecret);
   if (!code || !verifyTotp(secret, code)) throw ApiError.unauthorized('Incorrect authenticator code');
-  const session = await buildSession(user);
+  const session = await buildSession(user, { ...auditMeta, method });
   void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, ...auditMeta } });
   return session;
 }
@@ -231,7 +234,7 @@ export async function requestPasswordReset({ email }) {
 }
 
 /** A new password signs out every other session (older tokens stop working). */
-export async function resetPassword({ token, password }) {
+export async function resetPassword({ token, password }, meta = {}) {
   const user = await User.scope('withSecrets').findOne({
     where: { resetToken: hashOneTimeToken(token), resetTokenExpiresAt: { [Op.gt]: new Date() } },
   });
@@ -243,16 +246,17 @@ export async function resetPassword({ token, password }) {
     mustChangePassword: false,
     tokenVersion: (user.tokenVersion ?? 0) + 1,
   });
-  return buildSession(user);
+  await revokeOtherSessionRows(user.id, null);
+  return buildSession(user, { ...meta, method: 'password' });
 }
 
-export async function acceptInvite({ token, name, password }) {
+export async function acceptInvite({ token, name, password }, meta = {}) {
   const user = await User.scope('withSecrets').findOne({
     where: { inviteToken: hashOneTimeToken(token), status: 'invited' },
   });
   if (!user) throw ApiError.badRequest('This invitation is invalid or was already accepted');
   await user.update({ name, passwordHash: await hashPassword(password), status: 'active', inviteToken: null, mustChangePassword: false });
-  return buildSession(user);
+  return buildSession(user, { ...meta, method: 'password' });
 }
 
 /** Easy to read out and type: no 0/O, 1/l/I. 12 characters ≈ 70 bits. */
@@ -266,14 +270,14 @@ export function temporaryPassword() {
  * One-click invitation: clicking "Accept" in the email activates the account with a temporary password, which is
  * shown once and emailed, and signs the person in. They must choose their own password before they start.
  */
-export async function acceptInviteQuick({ token }) {
+export async function acceptInviteQuick({ token }, meta = {}) {
   const user = await User.scope('withSecrets').findOne({ where: { inviteToken: hashOneTimeToken(token), status: 'invited' } });
   if (!user) throw ApiError.badRequest('This invitation is invalid or was already accepted. If you accepted it before, sign in with the password from your email.');
   const password = temporaryPassword();
   await user.update({ passwordHash: await hashPassword(password), status: 'active', inviteToken: null, mustChangePassword: true });
   const organization = user.lastOrganizationId ? await Organization.findByPk(user.lastOrganizationId, { attributes: ['id', 'name', 'slug', 'logoUrl'] }) : null;
   await sendEmail({ to: user.email, ...accountReadyEmail({ name: user.name, email: user.email, temporaryPassword: password, organization }) });
-  return { ...(await buildSession(user)), temporaryPassword: password };
+  return { ...(await buildSession(user, { ...meta, method: 'password' })), temporaryPassword: password };
 }
 
 export async function updateProfile(user, changes) {
@@ -303,7 +307,7 @@ export async function updateProfile(user, changes) {
  * - OAuth-only (no password yet): no current password — this is “set a password”.
  * - Normal accounts: current password required.
  */
-export async function changePassword(user, { currentPassword, newPassword }) {
+export async function changePassword(user, { currentPassword, newPassword }, { sessionId = null, meta = {} } = {}) {
   const withSecrets = await User.scope('withSecrets').findByPk(user.id);
   if (withSecrets.mustChangePassword) {
     if (await bcrypt.compare(newPassword, withSecrets.passwordHash ?? DUMMY_HASH)) {
@@ -322,16 +326,20 @@ export async function changePassword(user, { currentPassword, newPassword }) {
     mustChangePassword: false,
     tokenVersion: (withSecrets.tokenVersion ?? 0) + 1,
   });
+  await revokeOtherSessionRows(withSecrets.id, sessionId);
   void logAuthForUser(withSecrets.id, { action: 'auth.password_changed' });
-  return { token: signAccessToken(withSecrets) };
+  const { token } = await startSession(withSecrets, meta, { sessionId });
+  return { token };
 }
 
-/** Signs out every other browser/session; this request continues with a fresh access token. */
-export async function revokeOtherSessions(user, auditMeta = {}) {
+/** Signs out every other browser/session; this request continues with a fresh access token for its own session. */
+export async function revokeOtherSessions(user, auditMeta = {}, sessionId = null) {
   const withSecrets = await User.scope('withSecrets').findByPk(user.id);
   await withSecrets.update({ tokenVersion: (withSecrets.tokenVersion ?? 0) + 1 });
+  await revokeOtherSessionRows(withSecrets.id, sessionId);
   void logAuthForUser(withSecrets.id, { action: 'auth.sessions_revoked', meta: { ...auditMeta } });
-  return { token: signAccessToken(withSecrets) };
+  const { token } = await startSession(withSecrets, auditMeta, { sessionId });
+  return { token };
 }
 
 /**
@@ -391,6 +399,7 @@ export async function deleteAccount(user, { password, confirmEmail } = {}) {
     tokenVersion: (withSecrets.tokenVersion ?? 0) + 1,
     preferences: { emailNotifications: false, dailyDigest: false, weeklyReportsEmail: false, autoTimezone: true },
   });
+  await revokeOtherSessionRows(user.id, null);
   disconnectUser(user.id);
   return { deleted: true };
 }

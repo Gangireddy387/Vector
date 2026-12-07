@@ -94,8 +94,10 @@ export default defineConfig(({ command, mode }) => {
     port: devPort,
     strictPort: true,
     proxy: {
-      '/api': apiTarget,
-      '/socket.io': { target: apiTarget, ws: true },
+      // `xfwd` passes the browser's real address on (X-Forwarded-For) so the API does not see every sign-in as
+      // "::1" — Settings → Security → Sessions shows where each device really connected from.
+      '/api': { target: apiTarget, xfwd: true },
+      '/socket.io': { target: apiTarget, ws: true, xfwd: true },
     },
   },
 }

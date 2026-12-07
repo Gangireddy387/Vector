@@ -27,6 +27,7 @@ import CalendarConnectionsCard from '../components/CalendarConnectionsCard.vue'
 import IntegrationsHealthCard from '../components/IntegrationsHealthCard.vue'
 import MfaSettingsCard from '../components/MfaSettingsCard.vue'
 import ProfilePhotoField from '../components/ProfilePhotoField.vue'
+import SessionsCard from '../components/SessionsCard.vue'
 import EmailEntitlementsCard from '../components/EmailEntitlementsCard.vue'
 import QuietHoursCard from '../components/QuietHoursCard.vue'
 import SoundSettingsCard from '../components/SoundSettingsCard.vue'
@@ -145,22 +146,9 @@ const isDeleteOpen = ref(false)
 const deletePassword = ref('')
 const deleteEmail = ref('')
 const isDeleting = ref(false)
-const isRevokingSessions = ref(false)
 const canConfirmDelete = computed(() =>
   hasPassword.value ? Boolean(deletePassword.value) : deleteEmail.value.trim().toLowerCase() === (auth.user?.email ?? '').toLowerCase(),
 )
-
-async function revokeSessions() {
-  isRevokingSessions.value = true
-  try {
-    await auth.revokeOtherSessions()
-    toast.success('Other sessions signed out', { description: 'This device stays signed in.' })
-  } catch (error) {
-    toast.error(getErrorMessage(error))
-  } finally {
-    isRevokingSessions.value = false
-  }
-}
 
 async function saveProfile() {
   isSavingProfile.value = true
@@ -369,17 +357,7 @@ function preferenceValue(key: (typeof NOTIFICATION_PREFS)[number]['key']) {
           <MfaSettingsCard />
           <ApiTokensCard />
 
-          <Card class="gap-3">
-            <CardHeader class="border-b border-border/60 pb-3">
-              <CardTitle>Sessions</CardTitle>
-              <CardDescription>
-                Sign out every other browser or device using your account. This device stays signed in. Vector does not list device names yet.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" :loading="isRevokingSessions" @click="revokeSessions">Sign out other sessions</Button>
-            </CardContent>
-          </Card>
+          <SessionsCard />
         </div>
       </template>
 

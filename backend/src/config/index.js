@@ -26,6 +26,15 @@ export const config = {
     perMinute: toInt(process.env.API_RATE_LIMIT_PER_MINUTE, 1200),
   },
   /**
+   * Approximate location (city, country, network) for the devices listed in Settings → Security, looked up from the
+   * sign-in IP address. This sends that IP address to ipwho.is; set GEOIP_ENABLED=false to keep addresses in-house
+   * (devices then show their IP address only). Off by default in tests.
+   */
+  geoip: {
+    enabled: process.env.GEOIP_ENABLED ? process.env.GEOIP_ENABLED !== 'false' : process.env.NODE_ENV !== 'test',
+    timeoutMs: toInt(process.env.GEOIP_TIMEOUT_MS, 3000),
+  },
+  /**
    * Where the app is opened. The first address is used in emails; all of them may call the API. The development
    * server runs on https (calls need it), with plain http still allowed for `npm run dev:http`.
    */

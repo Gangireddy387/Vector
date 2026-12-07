@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
+import AppLoader from '@/components/common/AppLoader.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import OfflineBanner from '@/components/common/OfflineBanner.vue'
 import PromptTextDialog from '@/components/common/PromptTextDialog.vue'
+import RouteProgress from '@/components/common/RouteProgress.vue'
 import SendEffectOverlay from '@/components/common/SendEffectOverlay.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -23,6 +25,8 @@ const { resolvedTheme } = useTheme()
   >
     Skip to main content
   </a>
+  <RouteProgress />
+  <AppLoader />
   <TooltipProvider :delay-duration="250">
     <div class="flex min-h-dvh flex-col">
       <OfflineBanner class="shrink-0" />

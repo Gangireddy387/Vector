@@ -119,6 +119,15 @@ const ADDED_COLUMNS = [
   { table: 'attachments', column: 'comment_id', definition: { type: DataTypes.UUID, allowNull: true } },
   { table: 'attachments', column: 'thumb_storage_key', definition: { type: DataTypes.STRING(255), allowNull: true } },
   { table: 'issues', column: 'component_id', definition: { type: DataTypes.UUID, allowNull: true } },
+  // Where each listed session signed in from (Settings → Security → Sessions).
+  { table: 'user_sessions', column: 'public_ip', definition: { type: DataTypes.STRING(80), allowNull: true } },
+  { table: 'user_sessions', column: 'city', definition: { type: DataTypes.STRING(100), allowNull: true } },
+  { table: 'user_sessions', column: 'region', definition: { type: DataTypes.STRING(100), allowNull: true } },
+  { table: 'user_sessions', column: 'country', definition: { type: DataTypes.STRING(100), allowNull: true } },
+  { table: 'user_sessions', column: 'country_code', definition: { type: DataTypes.STRING(2), allowNull: true } },
+  { table: 'user_sessions', column: 'timezone', definition: { type: DataTypes.STRING(60), allowNull: true } },
+  { table: 'user_sessions', column: 'isp', definition: { type: DataTypes.STRING(160), allowNull: true } },
+  { table: 'user_sessions', column: 'geo_checked_at', definition: { type: DataTypes.DATE, allowNull: true } },
 ];
 
 /** Single-column unique constraints that became scoped to an organization. */

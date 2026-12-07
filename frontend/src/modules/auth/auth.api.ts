@@ -100,6 +100,10 @@ export const authApi = {
   /** Signs out every other session; the returned token keeps this one signed in. */
   changePassword: (payload: { currentPassword?: string; newPassword: string }) => http.patch<{ token: string }>('/auth/me/password', payload).then((r) => r.data),
   revokeOtherSessions: () => http.post<{ token: string }>('/auth/me/sessions/revoke-others').then((r) => r.data),
+  /** Signed-in devices. `token` is only present when an older sign-in was upgraded; use it from then on. */
+  listSessions: () => http.get<{ sessions: SessionInfo[]; token?: string }>('/auth/me/sessions').then((r) => r.data),
+  /** Signs one other device out. */
+  revokeSession: (sessionId: string) => http.delete(`/auth/me/sessions/${sessionId}`),
   listApiTokens: () => http.get<{ tokens: ApiTokenInfo[] }>('/auth/me/tokens').then((r) => r.data.tokens),
   createApiToken: (payload: { name: string; expiresInDays?: number | null }) =>
     http.post<ApiTokenInfo & { token: string }>('/auth/me/tokens', payload).then((r) => r.data),
@@ -113,6 +117,41 @@ export const authApi = {
   },
   /** Soft-deletes the account — password accounts send `password`; OAuth-only send `confirmEmail`. */
   deleteAccount: (payload: { password?: string; confirmEmail?: string }) => http.delete('/auth/me', { data: payload }),
+}
+
+/** One browser or device the account is signed in on. */
+export interface SessionInfo {
+  id: string
+  /** e.g. "Chrome on Windows" */
+  device: string
+  browser: { name: string; version: string | null } | null
+  os: { name: string; version: string | null } | null
+  deviceType: 'desktop' | 'mobile' | 'tablet' | 'unknown'
+  userAgent: string | null
+  /** The device's address on its own network (e.g. 192.168.1.23), or the internet address when it connects directly. */
+  systemIp: string | null
+  systemIpKind: 'loopback' | 'private' | 'public' | null
+  /** The sign-in came from the same computer as the app server. */
+  viaLoopback: boolean
+  /** What the connection itself showed in that case (`::1`). */
+  connectedVia: string | null
+  /** The address the device reaches the internet from. */
+  publicIp: string | null
+  /** Approximate whereabouts of `publicIp`; `null` until looked up. */
+  location: {
+    label: string | null
+    city: string | null
+    region: string | null
+    country: string | null
+    countryCode: string | null
+    timezone: string | null
+    isp: string | null
+  } | null
+  method: 'password' | 'google' | 'microsoft' | 'oidc' | null
+  createdAt: string
+  lastActiveAt: string
+  /** The device making this request. */
+  current: boolean
 }
 
 export interface ApiTokenInfo {

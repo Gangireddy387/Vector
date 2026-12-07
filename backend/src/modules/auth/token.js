@@ -25,13 +25,15 @@ export const TOKEN_TYPES = Object.freeze({
  * `expiresIn` overrides the default session length (e.g. embed connect uses the org admin’s choice).
  * Embed sessions also pass `embedAppId` + `embedSessionVersion` so turning the partner app Off can revoke them.
  */
-export const signAccessToken = (user, { expiresIn, embedAppId, embedSessionVersion } = {}) =>
+export const signAccessToken = (user, { expiresIn, embedAppId, embedSessionVersion, sessionId } = {}) =>
   jwt.sign(
     {
       sub: user.id,
       email: user.email,
       typ: TOKEN_TYPES.access,
       ver: user.tokenVersion ?? 0,
+      /** Which listed session (browser/device) this token belongs to; see `session.service.js`. */
+      ...(sessionId ? { sid: sessionId } : {}),
       ...(embedAppId
         ? { eid: embedAppId, ever: embedSessionVersion ?? 0 }
         : {}),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronDown, Plus, Sparkles, Trash2 } from 'lucide-vue-next'
+import { Check, ChevronDown, Lightbulb, Plus, Sparkles, Trash2 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -76,6 +76,8 @@ onBeforeUnmount(() => (projects.currentProjectId = null))
 const router = useRouter()
 const confirm = useConfirm()
 const isConvertingSample = ref(false)
+/** The sample project's tips stay folded away so the banner takes one slim row. */
+const showSampleTips = ref(false)
 
 /** Keep demo tasks as a real project (strip the sample flag). */
 async function keepSample() {
@@ -241,25 +243,46 @@ async function wipeSample() {
     </nav>
 
     <!-- Sample → real: keep the demo work, or wipe and start fresh -->
-    <div v-if="project.settings?.isSample" class="shrink-0 space-y-2 border-b border-border bg-primary/[0.05] px-3 py-2.5 sm:px-4">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
-        <Sparkles class="size-4 shrink-0 text-primary" />
-        <span class="min-w-0 flex-1">
-          <span class="font-medium">This is a sample project.</span>
-          <span class="ml-1 text-muted-foreground">Try the board, open a task with comments, then keep or wipe it.</span>
+    <div v-if="project.settings?.isSample" class="shrink-0 border-b border-border bg-primary/[0.05] px-3 py-1.5 sm:px-4">
+      <div class="flex items-center gap-2 text-xs sm:text-[13px]">
+        <Sparkles class="size-3.5 shrink-0 text-primary" />
+        <span class="min-w-0 flex-1 truncate">
+          <span class="font-medium">Sample project</span>
+          <span class="ml-1 hidden text-muted-foreground xl:inline">Try the board, open a task with comments, then keep or wipe it.</span>
         </span>
-        <div v-if="project.myRole === 'admin'" class="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button size="sm" class="max-sm:flex-1" :loading="isConvertingSample" @click="keepSample">
-            <Check /> Keep as real project
+        <Button
+          variant="ghost"
+          size="xs"
+          class="shrink-0 gap-1 text-muted-foreground"
+          :aria-expanded="showSampleTips"
+          aria-controls="sample-tips"
+          @click="showSampleTips = !showSampleTips"
+        >
+          <Lightbulb /> Tips
+        </Button>
+        <template v-if="project.myRole === 'admin'">
+          <Button size="xs" class="shrink-0" :loading="isConvertingSample" @click="keepSample">
+            <Check /> Keep<span class="max-sm:hidden"> as real project</span>
           </Button>
-          <Button variant="outline" size="sm" class="max-sm:flex-1 text-destructive hover:text-destructive" :disabled="isConvertingSample" @click="wipeSample">
-            <Trash2 /> Wipe & start fresh
+          <Button variant="outline" size="xs" class="shrink-0 text-destructive hover:text-destructive" :disabled="isConvertingSample" @click="wipeSample">
+            <Trash2 /> Wipe<span class="max-sm:hidden"> &amp; start fresh</span>
           </Button>
-        </div>
+        </template>
       </div>
-      <p class="pl-7 text-[11px] leading-relaxed text-muted-foreground">
-        Tip: drag a card between columns · open the overdue bug for a comment · check Dependencies for the blocker · convert when you’re ready.
-      </p>
+      <ul
+        v-if="showSampleTips"
+        id="sample-tips"
+        class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs leading-relaxed text-foreground/80"
+        aria-label="Tips for the sample project"
+      >
+        <li>Drag a card between columns</li>
+        <li aria-hidden="true" class="text-muted-foreground">·</li>
+        <li>open the overdue bug for a comment</li>
+        <li aria-hidden="true" class="text-muted-foreground">·</li>
+        <li>check Dependencies for the blocker</li>
+        <li aria-hidden="true" class="text-muted-foreground">·</li>
+        <li>convert when you’re ready.</li>
+      </ul>
     </div>
 
     <div

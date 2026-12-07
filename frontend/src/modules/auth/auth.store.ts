@@ -20,6 +20,7 @@ import {
   useTokenKey,
 } from '@/lib/http'
 import type { PlanFeatureKey } from '@/lib/plan-features'
+import { hideLoader, showLoader } from '@/composables/useAppLoader'
 import { http } from '@/lib/http'
 import { clearPwaApiCaches } from '@/lib/pwa-caches'
 import { connectRealtime, disconnectRealtime, getSocket, onSocketChange } from '@/lib/realtime'
@@ -85,6 +86,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** The super admin's sign-in is stored apart from normal accounts, so both can stay open in different tabs. */
   function applySession(session: Session) {
+    // Full-screen "signing you in" until the first page has opened (the router hides it).
+    if (!isEmbedSession()) showLoader('signin')
     useTokenKey(session.user.isSuperAdmin ? SUPER_ADMIN_TOKEN_KEY : TOKEN_STORAGE_KEY)
     token.value = session.token
     setStoredToken(session.token)
@@ -199,11 +202,18 @@ export const useAuthStore = defineStore('auth', () => {
    * starts empty, so the next person to sign in never sees the previous account's data.
    * Inside a partner iframe we never send people to the normal /login page (that would mix sessions).
    */
+  let loggingOut = false
   async function logout(redirect?: string) {
     const wasEmbed = isEmbedSession()
     const target =
       redirect ??
       (wasEmbed ? '/embed?ended=1' : isSuperAdminTab() ? '/super-admin' : undefined)
+    if (!wasEmbed && !target?.startsWith('/embed')) {
+      // Several requests can be rejected at once; only the first starts the sign-out.
+      if (loggingOut) return
+      loggingOut = true
+      showLoader('signout')
+    }
     clearSession()
     await clearPwaApiCaches()
     if (wasEmbed || target?.startsWith('/embed')) {
@@ -211,6 +221,8 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
     const query = target && target !== '/' ? `?redirect=${encodeURIComponent(target)}` : ''
+    // Let the sign-out screen be seen for a beat before the page reloads onto the sign-in page.
+    await new Promise((resolve) => setTimeout(resolve, 800))
     window.location.replace(`/login${query}`)
   }
 
@@ -256,19 +268,25 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function acceptOAuthToken(rawToken: string) {
     const embed = isEmbedSession()
-    if (embed) markEmbedSession()
-    else useTokenKey(TOKEN_STORAGE_KEY)
-    token.value = rawToken
-    setStoredToken(rawToken)
-    applyState(await authApi.me())
-    if (!embed && user.value?.isSuperAdmin) {
-      localStorage.setItem(SUPER_ADMIN_TOKEN_KEY, rawToken)
-      localStorage.removeItem(TOKEN_STORAGE_KEY)
-      useTokenKey(SUPER_ADMIN_TOKEN_KEY)
+    if (!embed) showLoader('signin')
+    try {
+      if (embed) markEmbedSession()
+      else useTokenKey(TOKEN_STORAGE_KEY)
+      token.value = rawToken
       setStoredToken(rawToken)
+      applyState(await authApi.me())
+      if (!embed && user.value?.isSuperAdmin) {
+        localStorage.setItem(SUPER_ADMIN_TOKEN_KEY, rawToken)
+        localStorage.removeItem(TOKEN_STORAGE_KEY)
+        useTokenKey(SUPER_ADMIN_TOKEN_KEY)
+        setStoredToken(rawToken)
+      }
+      connectRealtime()
+      if (embed) startEmbedSessionWatch()
+    } catch (error) {
+      hideLoader({ immediately: true })
+      throw error
     }
-    connectRealtime()
-    if (embed) startEmbedSessionWatch()
   }
 
   /** Returns an MFA challenge when two-factor is on; otherwise applies the session. */
@@ -296,12 +314,14 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function switchOrganization(organizationId: string, path = '/') {
     applyState(await organizationsApi.switchTo(organizationId))
+    showLoader('switch')
     await clearPwaApiCaches()
     window.location.assign(path)
   }
 
   async function createOrganization(payload: { name: string; slug: string }) {
     applyState(await organizationsApi.create(payload))
+    showLoader('switch', { title: 'Setting up your workspace', subtitle: 'Creating your organization…' })
     await clearPwaApiCaches()
     window.location.assign('/projects?welcome=1')
   }
@@ -399,6 +419,17 @@ export const useAuthStore = defineStore('auth', () => {
     connectRealtime()
   }
 
+  /** The devices signed in to this account. An older sign-in is upgraded on the way, so it shows up in its own list. */
+  async function listSessions() {
+    const { sessions, token: upgraded } = await authApi.listSessions()
+    if (upgraded) {
+      token.value = upgraded
+      localStorage.setItem(currentTokenKey(), upgraded)
+      connectRealtime()
+    }
+    return sessions
+  }
+
   return {
     token,
     user,
@@ -431,6 +462,7 @@ export const useAuthStore = defineStore('auth', () => {
     removeRingtone,
     changePassword,
     revokeOtherSessions,
+    listSessions,
     logout,
   }
 })

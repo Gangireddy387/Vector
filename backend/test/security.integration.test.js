@@ -107,6 +107,105 @@ describe('accounts and tokens', () => {
     assert.equal(ok, false, 'a revoked token cannot open a live connection');
   });
 
+  it('lists signed-in devices and signs one out without touching the others', async () => {
+    const frank = await signUp('frank');
+    const laptop = (await call('POST', '/auth/login', { email: frank.email, password: PASSWORD })).body.token;
+    const phone = (await call('POST', '/auth/login', { email: frank.email, password: PASSWORD })).body.token;
+
+    const listed = await call('GET', '/auth/me/sessions', null, laptop);
+    assert.equal(listed.status, 200, JSON.stringify(listed.body));
+    assert.equal(listed.body.sessions.length, 3, 'register + two sign-ins');
+    assert.equal(listed.body.sessions.filter((session) => session.current).length, 1, 'exactly one is this device');
+    assert.ok(!('token' in listed.body), 'a token that already has a session id is not replaced');
+
+    const phoneSession = (await call('GET', '/auth/me/sessions', null, phone)).body.sessions.find((session) => session.current);
+    const self = listed.body.sessions.find((session) => session.current);
+    assert.equal((await call('DELETE', `/auth/me/sessions/${self.id}`, null, laptop)).status, 400, 'cannot sign out the device in use this way');
+
+    assert.equal((await call('DELETE', `/auth/me/sessions/${phoneSession.id}`, null, laptop)).status, 200);
+    assert.equal((await call('GET', '/auth/me', null, phone)).status, 401, 'the signed-out device stops working');
+    assert.equal((await call('GET', '/auth/me', null, laptop)).status, 200, 'this device keeps working');
+    assert.equal((await call('GET', '/auth/me', null, frank.token)).status, 200, 'other devices keep working');
+    const { socket, ok } = await connectSocket(phone);
+    socket.disconnect();
+    assert.equal(ok, false, 'a signed-out device cannot open a live connection');
+    assert.equal((await call('DELETE', `/auth/me/sessions/${phoneSession.id}`, null, laptop)).status, 404, 'already signed out');
+
+    const after = await call('GET', '/auth/me/sessions', null, laptop);
+    assert.equal(after.body.sessions.length, 2);
+  });
+
+  it('shows where and on what each device signed in', async () => {
+    const kate = await signUp('kate');
+    const signIn = (headers) =>
+      fetch(`${server.api}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ email: kate.email, password: PASSWORD }),
+      }).then((response) => response.json());
+    const remote = await signIn({
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'X-Forwarded-For': '203.0.113.9, 10.0.0.1',
+    });
+    const listed = await call('GET', '/auth/me/sessions', null, remote.token);
+    assert.equal(listed.status, 200, JSON.stringify(listed.body));
+    const device = listed.body.sessions.find((session) => session.current);
+    assert.equal(device.device, 'Chrome on Windows');
+    assert.deepEqual(device.browser, { name: 'Chrome', version: '126' });
+    assert.deepEqual(device.os, { name: 'Windows', version: '10/11' });
+    assert.equal(device.deviceType, 'desktop');
+    assert.equal(device.systemIp, '203.0.113.9');
+    assert.equal(device.systemIpKind, 'public');
+    assert.equal(device.publicIp, '203.0.113.9', 'an address that is already public is the public address');
+    assert.match(device.userAgent, /Chrome\/126/);
+    assert.equal(device.location, null, 'no location lookup runs in tests');
+
+    // The test's own sign-in (register) came from this computer: shown as its address on the network when it has
+    // one (otherwise the loopback address), and the raw connection address is kept.
+    const own = listed.body.sessions.find((session) => !session.current);
+    assert.equal(own.viaLoopback, true);
+    assert.match(own.connectedVia, /^(::1|127\.0\.0\.1)$/);
+    assert.ok(['private', 'public', 'loopback'].includes(own.systemIpKind));
+    assert.notEqual(own.systemIp, null);
+    assert.equal(own.publicIp, null, 'no lookup runs in tests, so there is no public address either');
+    assert.equal(device.viaLoopback, false, 'a device that connected from the internet is shown as it is');
+    assert.equal(device.connectedVia, null);
+  });
+
+  it('only lets people manage their own sessions', async () => {
+    const grace = await signUp('grace');
+    const heidi = await signUp('heidi');
+    const graceSession = (await call('GET', '/auth/me/sessions', null, grace.token)).body.sessions[0];
+    assert.equal((await call('DELETE', `/auth/me/sessions/${graceSession.id}`, null, heidi.token)).status, 404);
+    assert.equal((await call('GET', '/auth/me', null, grace.token)).status, 200);
+  });
+
+  it('keeps this device in the list when the other sessions are signed out', async () => {
+    const ivan = await signUp('ivan');
+    const other = (await call('POST', '/auth/login', { email: ivan.email, password: PASSWORD })).body.token;
+    const revoked = await call('POST', '/auth/me/sessions/revoke-others', null, ivan.token);
+    assert.equal(revoked.status, 200, JSON.stringify(revoked.body));
+    assert.equal((await call('GET', '/auth/me', null, other)).status, 401);
+    const listed = await call('GET', '/auth/me/sessions', null, revoked.body.token);
+    assert.equal(listed.body.sessions.length, 1);
+    assert.equal(listed.body.sessions[0].current, true);
+  });
+
+  it('gives an older token without a session id a session of its own', async () => {
+    const judy = await signUp('judy');
+    const legacy = jwt.sign(
+      { sub: judy.user.id, email: judy.email, typ: 'access', ver: 0 },
+      'integration-test-secret-0123456789-abcdefghijklmnop',
+      { expiresIn: '1h' },
+    );
+    assert.equal((await call('GET', '/auth/me', null, legacy)).status, 200, 'old tokens keep working');
+    const listed = await call('GET', '/auth/me/sessions', null, legacy);
+    assert.equal(listed.status, 200, JSON.stringify(listed.body));
+    assert.ok(listed.body.token, 'the upgraded token is returned');
+    assert.ok(listed.body.sessions.some((session) => session.current));
+    assert.equal((await call('GET', '/auth/me', null, listed.body.token)).status, 200);
+  });
+
   it('limits wrong passwords per account', async () => {
     const dave = await signUp('dave');
     let last;

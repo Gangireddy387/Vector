@@ -1,5 +1,6 @@
 import { ApiError } from '../errors/api-error.js';
 import { resolveApiToken } from '../../modules/auth/api-token.service.js';
+import { sessionInvalidReason } from '../../modules/auth/session.service.js';
 import { isAccessToken, isRevoked, verifyAccessToken } from '../../modules/auth/token.js';
 import { embedSessionInvalidReason } from '../../modules/embed/embed-session.js';
 import { User } from '../../database/models.js';
@@ -34,8 +35,12 @@ export async function authenticate(req, _res, next) {
     if (isRevoked(payload, user)) throw ApiError.unauthorized('Your password was changed. Please sign in again.');
     const embedReason = await embedSessionInvalidReason(payload);
     if (embedReason) throw ApiError.unauthorized(embedReason);
+    const sessionReason = await sessionInvalidReason(payload);
+    if (sessionReason) throw ApiError.unauthorized(sessionReason);
     req.authVia = 'session';
     req.embedAppId = payload.eid || null;
+    /** Which listed device this request comes from (empty for tokens issued before sessions were listed). */
+    req.sessionId = payload.sid || null;
   }
 
   // "Last seen" follows real use, not just sign-in; at most one write a minute per person.

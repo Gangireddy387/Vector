@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { config } from '../../config/index.js';
 import { User } from '../../database/models.js';
 import { isAccessToken, isRevoked, TOKEN_TYPES, verifyAccessToken } from '../../modules/auth/token.js';
+import { sessionInvalidReason } from '../../modules/auth/session.service.js';
 import { embedSessionInvalidReason } from '../../modules/embed/embed-session.js';
 import { isUuid } from '../utils/ids.js';
 import { relayConfigured } from '../../modules/meetings/ice-servers.js';
@@ -85,6 +86,7 @@ export function initRealtime(httpServer, redis = null) {
       const user = await User.findByPk(payload.sub, { attributes: ['id', 'status', 'tokenVersion'] });
       if (!user || user.status !== 'active' || isRevoked(payload, user)) throw new Error('inactive');
       if (await embedSessionInvalidReason(payload)) throw new Error('embed_disabled');
+      if (await sessionInvalidReason(payload)) throw new Error('session_ended');
       socket.data.userId = user.id;
       socket.data.embedAppId = payload.eid || null;
       next();

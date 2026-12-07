@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, type RouteRecordRaw } from 'vue-router'
+import { endNavigation, hideLoader, startNavigation, useAppLoader } from '@/composables/useAppLoader'
 import { adminRoutes } from '@/modules/admin/admin.routes'
 import { authRoutes } from '@/modules/auth/auth.routes'
 import { automationRoutes } from '@/modules/automation/automation.routes'
@@ -181,6 +182,14 @@ export const router = createRouter({
   },
 })
 
+// Page-load feedback: the top bar (and, for slow pages, the floating loader) runs from the start of a navigation
+// until the page has arrived. Lazy route chunks are what make a first visit take a moment.
+const loader = useAppLoader()
+
+router.beforeEach(() => {
+  startNavigation()
+})
+
 router.beforeEach((to) => {
   const auth = useAuthStore()
   if (to.matched.some((record) => record.meta.requiresAuth) && !auth.isAuthenticated) {
@@ -210,6 +219,19 @@ router.beforeEach((to) => {
   if (to.name === 'organization-create' && auth.isSuperAdmin) return { name: 'super-admin' }
   if (to.name === 'organization-create' && auth.isAuthenticated && !auth.canCreateOrganization) return { name: 'home' }
   return true
+})
+
+router.afterEach((to, _from, failure) => {
+  // A navigation replaced by a newer one is not the end of loading; the newer one finishes it.
+  if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+  endNavigation()
+  // Signing in keeps the full-screen loader up until the first page after sign-in has actually opened.
+  if (loader.state.kind === 'signin' && !to.meta.guestOnly) hideLoader()
+})
+
+router.onError(() => {
+  endNavigation()
+  hideLoader({ immediately: true })
 })
 
 router.afterEach((to) => {
