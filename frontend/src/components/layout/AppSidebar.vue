@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useStorage } from '@vueuse/core'
-import { BarChart3, BookOpen, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardList, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, UsersRound, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, UsersRound, Video } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
@@ -88,6 +88,28 @@ const workspaceLinks = computed(() => [
     show: true,
     locked: !auth.hasFeature('meetings'),
     to: auth.hasFeature('meetings') ? ({ name: 'meetings' } as const) : ({ name: 'feature-locked', query: { feature: 'meetings' } } as const),
+  },
+  {
+    name: 'attendance',
+    label: 'Attendance',
+    icon: CalendarCheck,
+    show: true,
+    locked: !auth.hasFeature('attendance'),
+    to: auth.hasFeature('attendance')
+      ? ({ name: 'attendance' } as const)
+      : ({ name: 'feature-locked', query: { feature: 'attendance' } } as const),
+    matchNames: ['attendance', 'attendance-team', 'attendance-hr'],
+  },
+  {
+    name: 'timesheets',
+    label: 'Timesheets',
+    icon: ClipboardClock,
+    show: true,
+    locked: !auth.hasFeature('timesheets'),
+    to: auth.hasFeature('timesheets')
+      ? ({ name: 'timesheets' } as const)
+      : ({ name: 'feature-locked', query: { feature: 'timesheets' } } as const),
+    matchNames: ['timesheets', 'timesheets-review'],
   },
   {
     name: 'reports',

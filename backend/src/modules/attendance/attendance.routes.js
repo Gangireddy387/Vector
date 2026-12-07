@@ -1,0 +1,62 @@
+import { Router } from 'express';
+import { validate } from '../../shared/middleware/validate.js';
+import { requireFeature } from '../plans/plan.service.js';
+import * as controller from './attendance.controller.js';
+import {
+  calendarQuery,
+  createHolidayBody,
+  dailyQuery,
+  idParams,
+  listRegularizationsQuery,
+  payrollQuery,
+  periodParams,
+  punchInBody,
+  recordParams,
+  rejectBody,
+  requestRegularizationBody,
+  saveRecordBody,
+  settingsBody,
+  updateHolidayBody,
+  yearQuery,
+} from './attendance.validation.js';
+import { requireHr } from './hr-access.js';
+
+const router = Router();
+const feature = requireFeature('attendance');
+
+// What the signed-in person may do here (also used by Timesheets, so it is not plan-gated).
+router.get('/hr/access', controller.access);
+
+// Shared rules: both Attendance and Timesheets read them, so they are not plan-gated.
+router.get('/attendance/settings', controller.getSettings);
+router.put('/attendance/settings', requireHr, validate({ body: settingsBody }), controller.updateSettings);
+router.get('/attendance/holidays', validate({ query: yearQuery }), controller.listHolidays);
+router.post('/attendance/holidays', requireHr, validate({ body: createHolidayBody }), controller.createHoliday);
+router.patch('/attendance/holidays/:id', requireHr, validate({ params: idParams, body: updateHolidayBody }), controller.updateHoliday);
+router.delete('/attendance/holidays/:id', requireHr, validate({ params: idParams }), controller.removeHoliday);
+
+// Everyone: punch and view your own month.
+router.get('/attendance/today', feature, controller.today);
+router.post('/attendance/punch-in', feature, validate({ body: punchInBody }), controller.punchIn);
+router.post('/attendance/punch-out', feature, controller.punchOut);
+router.get('/attendance/calendar', feature, validate({ query: calendarQuery }), controller.calendar);
+
+// Corrections: ask, then a lead / department head / HR decides.
+router.get('/attendance/regularizations', feature, validate({ query: listRegularizationsQuery }), controller.listRegularizations);
+router.post('/attendance/regularizations', feature, validate({ body: requestRegularizationBody }), controller.requestRegularization);
+router.post('/attendance/regularizations/:id/cancel', feature, validate({ params: idParams }), controller.cancelRegularization);
+router.post('/attendance/regularizations/:id/approve', feature, validate({ params: idParams }), controller.approveRegularization);
+router.post('/attendance/regularizations/:id/reject', feature, validate({ params: idParams, body: rejectBody }), controller.rejectRegularization);
+
+// People you review (HR: everyone): the day's register.
+router.get('/attendance/daily', feature, validate({ query: dailyQuery }), controller.daily);
+
+// HR only.
+router.put('/attendance/records', feature, requireHr, validate({ body: saveRecordBody }), controller.saveRecord);
+router.delete('/attendance/records/:recordId', feature, requireHr, validate({ params: recordParams }), controller.removeRecord);
+router.get('/attendance/periods', feature, requireHr, validate({ query: yearQuery }), controller.listPeriods);
+router.post('/attendance/periods/:year/:month/close', feature, requireHr, validate({ params: periodParams }), controller.closePeriod);
+router.post('/attendance/periods/:year/:month/reopen', feature, requireHr, validate({ params: periodParams }), controller.reopenPeriod);
+router.get('/attendance/payroll-summary', feature, requireHr, validate({ query: payrollQuery }), controller.payrollSummary);
+
+export default router;

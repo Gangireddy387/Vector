@@ -180,6 +180,7 @@ export type OrgPermission =
   | 'workspace.structure'
   | 'workspace.audit'
   | 'workspace.support'
+  | 'workspace.hr'
   | 'project.create'
 
 export interface OrganizationRole {

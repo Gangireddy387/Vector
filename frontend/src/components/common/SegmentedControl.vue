@@ -35,7 +35,7 @@ const model = defineModel<string>({ required: true })
     :class="
       cn(
         'inline-flex items-center rounded-md bg-muted p-0.5',
-        size === 'sm' ? 'h-7' : 'h-8',
+        size === 'sm' ? 'h-7 pointer-coarse:h-9' : 'h-8 pointer-coarse:h-10',
         grow && 'grid w-full',
         props.class,
       )
@@ -51,7 +51,7 @@ const model = defineModel<string>({ required: true })
       :class="
         cn(
           'inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-[5px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-          size === 'sm' ? 'px-2.5 text-xs' : 'px-2.5 text-xs sm:px-3',
+          size === 'sm' ? 'px-2.5 text-xs pointer-coarse:px-3' : 'px-2.5 text-xs sm:px-3 pointer-coarse:min-w-11',
           model === option.value
             ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border)]'
             : 'text-muted-foreground hover:text-foreground',

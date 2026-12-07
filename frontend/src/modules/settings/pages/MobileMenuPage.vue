@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BarChart3, BookOpen, Building2, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardList, Crown, Download, FolderKanban, Gem, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Video } from 'lucide-vue-next'
 import { computed } from 'vue'
 import PageFrame from '@/components/common/PageFrame.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
@@ -51,6 +51,8 @@ const LINKS = computed(() => [
   // Messages lives on the tab bar when available; keep Projects easy to reach from More.
   { to: { name: 'projects' }, label: 'Projects', icon: FolderKanban },
   teaser('meetings', auth.hasFeature('meetings'), 'meetings', 'Meetings', Video),
+  teaser('attendance', auth.hasFeature('attendance'), 'attendance', 'Attendance', CalendarCheck),
+  teaser('timesheets', auth.hasFeature('timesheets'), 'timesheets', 'Timesheets', ClipboardClock),
   ...(auth.isOrganizationAdmin ? [{ to: { name: 'workspace-admin' }, label: 'Organization settings', icon: ShieldCheck }] : []),
   ...(auth.isSuperAdmin ? [{ to: { name: 'super-admin' }, label: 'Super admin', icon: Crown }] : []),
 ])

@@ -42,7 +42,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       <slot />
       <DialogClose
         v-if="!hideClose"
-        class="absolute top-4 right-4 flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:ring-2 focus:ring-ring/40 focus:outline-hidden disabled:pointer-events-none"
+        class="absolute top-4 right-4 flex size-7 items-center pointer-coarse:top-3 pointer-coarse:right-3 pointer-coarse:size-10 justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:ring-2 focus:ring-ring/40 focus:outline-hidden disabled:pointer-events-none"
       >
         <X class="size-4" />
         <span class="sr-only">Close</span>

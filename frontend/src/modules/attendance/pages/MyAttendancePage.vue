@@ -1,0 +1,256 @@
+<script setup lang="ts">
+import { CalendarClock, ClipboardCheck, Lock, Settings2, Users } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { toast } from 'vue-sonner'
+import EmptyState from '@/components/common/EmptyState.vue'
+import PageFrame from '@/components/common/PageFrame.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useConfirm } from '@/composables/useConfirm'
+import { getErrorMessage } from '@/lib/http'
+import { useHrAccess } from '@/lib/hr-access'
+import {
+  type CalendarDay,
+  type CalendarMonth,
+  type Regularization,
+  type TodayState,
+  type WorkMode,
+  attendanceApi,
+} from '../attendance.api'
+import AttendanceCalendar from '../components/AttendanceCalendar.vue'
+import MonthNav from '../components/MonthNav.vue'
+import MonthSummaryTiles from '../components/MonthSummaryTiles.vue'
+import PunchCard from '../components/PunchCard.vue'
+import RegularizationDialog from '../components/RegularizationDialog.vue'
+import RegularizationList from '../components/RegularizationList.vue'
+import { canRequestCorrection, monthOf } from '../utils'
+
+const { access, load: loadAccess } = useHrAccess()
+const confirm = useConfirm()
+
+const today = ref<TodayState | null>(null)
+const todayError = ref<string | null>(null)
+const loadingToday = ref(true)
+const punching = ref(false)
+
+const month = ref('')
+const calendar = ref<CalendarMonth | null>(null)
+const calendarError = ref<string | null>(null)
+const loadingCalendar = ref(false)
+let calendarRequest = 0
+
+const requests = ref<Regularization[]>([])
+const requestsError = ref<string | null>(null)
+const loadingRequests = ref(false)
+const cancellingId = ref<string | null>(null)
+
+const correcting = ref<CalendarDay | null>(null)
+const correctionOpen = ref(false)
+
+const currentMonth = computed(() => (today.value ? monthOf(today.value.date) : ''))
+const rules = computed(() => calendar.value?.settings ?? today.value?.settings ?? null)
+
+async function loadToday() {
+  try {
+    today.value = await attendanceApi.today()
+    todayError.value = null
+    if (!month.value) month.value = monthOf(today.value.date)
+  } catch (error) {
+    todayError.value = getErrorMessage(error)
+    if (!today.value) toast.error(todayError.value)
+  } finally {
+    loadingToday.value = false
+  }
+}
+
+async function loadCalendar() {
+  if (!month.value) return
+  const request = ++calendarRequest
+  loadingCalendar.value = true
+  try {
+    const result = await attendanceApi.calendar(month.value)
+    if (request !== calendarRequest) return
+    calendar.value = result
+    calendarError.value = null
+  } catch (error) {
+    if (request !== calendarRequest) return
+    calendarError.value = getErrorMessage(error)
+    toast.error(calendarError.value)
+  } finally {
+    if (request === calendarRequest) loadingCalendar.value = false
+  }
+}
+
+async function loadRequests() {
+  loadingRequests.value = true
+  try {
+    requests.value = await attendanceApi.listRegularizations('mine')
+    requestsError.value = null
+  } catch (error) {
+    requestsError.value = getErrorMessage(error)
+  } finally {
+    loadingRequests.value = false
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([loadToday(), loadCalendar(), loadRequests()])
+}
+
+onMounted(async () => {
+  void loadAccess(true)
+  await loadToday()
+  await Promise.all([loadCalendar(), loadRequests()])
+})
+
+watch(month, (_value, previous) => {
+  if (previous) void loadCalendar()
+})
+
+async function punchIn(workMode: WorkMode) {
+  punching.value = true
+  try {
+    await attendanceApi.punchIn(workMode)
+    toast.success('Checked in')
+    await Promise.all([loadToday(), loadCalendar()])
+  } catch (error) {
+    toast.error(getErrorMessage(error))
+    await loadToday()
+  } finally {
+    punching.value = false
+  }
+}
+
+async function punchOut() {
+  punching.value = true
+  try {
+    await attendanceApi.punchOut()
+    toast.success('Checked out')
+    await Promise.all([loadToday(), loadCalendar()])
+  } catch (error) {
+    toast.error(getErrorMessage(error))
+    await loadToday()
+  } finally {
+    punching.value = false
+  }
+}
+
+const canCorrect = (day: CalendarDay) =>
+  Boolean(today.value) &&
+  canRequestCorrection(day, {
+    today: today.value!.date,
+    periodClosed: Boolean(calendar.value?.periodClosed),
+    windowDays: rules.value?.regularizationWindowDays,
+  })
+
+function openCorrection(day: CalendarDay) {
+  correcting.value = day
+  correctionOpen.value = true
+}
+
+async function cancelRequest(item: Regularization) {
+  const confirmed = await confirm({
+    title: 'Cancel this request?',
+    description: 'Your team lead will no longer see it. You can send a new one later.',
+    confirmLabel: 'Cancel request',
+    cancelLabel: 'Keep it',
+    destructive: true,
+  })
+  if (!confirmed) return
+  cancellingId.value = item.id
+  try {
+    await attendanceApi.cancelRegularization(item.id)
+    toast.success('Request cancelled')
+    await Promise.all([loadRequests(), loadCalendar()])
+  } catch (error) {
+    toast.error(getErrorMessage(error))
+  } finally {
+    cancellingId.value = null
+  }
+}
+
+const afterCorrection = () => Promise.all([loadCalendar(), loadRequests()])
+
+const pendingCount = computed(() => requests.value.filter((item) => item.status === 'pending').length)
+</script>
+
+<template>
+  <PageFrame>
+    <PageHeader title="Attendance" description="Check in and out, see your month, and ask for corrections.">
+      <template #actions>
+        <Button v-if="access?.reviewer" variant="outline" size="sm" class="pointer-coarse:h-10" as-child>
+          <RouterLink :to="{ name: 'attendance-team' }"><Users /> Team attendance</RouterLink>
+        </Button>
+        <Button v-if="access?.hr" variant="outline" size="sm" class="pointer-coarse:h-10" as-child>
+          <RouterLink :to="{ name: 'attendance-hr' }"><Settings2 /> HR and payroll</RouterLink>
+        </Button>
+      </template>
+    </PageHeader>
+
+    <Skeleton v-if="loadingToday && !today" class="h-44 rounded-2xl" />
+    <EmptyState v-else-if="!today" :icon="CalendarClock" title="Attendance did not load" :description="todayError ?? undefined">
+      <Button @click="refreshAll">Try again</Button>
+    </EmptyState>
+    <PunchCard v-else :today="today" :busy="punching" @punch-in="punchIn" @punch-out="punchOut" />
+
+    <section v-if="today" class="space-y-3" aria-labelledby="month-heading">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="month-heading" class="text-base font-semibold">This month</h2>
+          <Badge v-if="calendar?.periodClosed" variant="secondary" class="rounded-full"><Lock /> Closed</Badge>
+        </div>
+        <MonthNav v-if="month" v-model="month" :current-month="currentMonth" :disabled="loadingCalendar" />
+      </div>
+
+      <template v-if="calendar">
+        <MonthSummaryTiles :summary="calendar.summary" />
+        <!-- On a phone the calendar runs edge to edge so each of the seven columns is at least a finger wide. -->
+        <Card class="p-3 max-md:-mx-3 max-md:rounded-none max-md:border-x-0 max-md:px-2 sm:p-4" :aria-busy="loadingCalendar">
+          <AttendanceCalendar :days="calendar.days" :today="calendar.today" :time-zone="today.timeZone" :selectable="canCorrect" @select="openCorrection" />
+          <p class="text-xs text-muted-foreground">
+            <template v-if="calendar.periodClosed">HR has closed this month, so it cannot be corrected.</template>
+            <template v-else>Select a day to ask for a correction, for example when you forgot to check out.</template>
+          </p>
+        </Card>
+      </template>
+      <div v-else-if="loadingCalendar" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"><Skeleton v-for="index in 8" :key="index" class="h-20 rounded-xl" /></div>
+        <Skeleton class="h-80 rounded-2xl" />
+      </div>
+      <EmptyState v-else :icon="CalendarClock" title="This month did not load" :description="calendarError ?? undefined">
+        <Button @click="loadCalendar">Try again</Button>
+      </EmptyState>
+    </section>
+
+    <section v-if="today" class="space-y-3" aria-labelledby="requests-heading">
+      <div class="flex items-center gap-2">
+        <h2 id="requests-heading" class="text-base font-semibold">My requests</h2>
+        <Badge v-if="pendingCount" variant="warning" class="rounded-full">{{ pendingCount }} pending</Badge>
+      </div>
+      <Skeleton v-if="loadingRequests && !requests.length" class="h-24 rounded-xl" />
+      <EmptyState v-else-if="requestsError && !requests.length" :icon="ClipboardCheck" title="Requests did not load" :description="requestsError">
+        <Button @click="loadRequests">Try again</Button>
+      </EmptyState>
+      <EmptyState
+        v-else-if="!requests.length"
+        :icon="ClipboardCheck"
+        title="No correction requests"
+        description="If you forgot to check in or out, select that day in the calendar and ask for a correction."
+        class="rounded-xl border border-dashed py-8"
+      />
+      <RegularizationList v-else :items="requests" mode="mine" :time-zone="today.timeZone" :busy-id="cancellingId" @cancel="cancelRequest" />
+    </section>
+
+    <RegularizationDialog
+      v-model:open="correctionOpen"
+      :day="correcting"
+      :settings="rules"
+      :time-zone="today?.timeZone"
+      @saved="afterCorrection"
+    />
+  </PageFrame>
+</template>

@@ -347,6 +347,16 @@ async function unlockIntakeForms() {
   }
 }
 
+/** Plans that already include goals (Pro and above) also get attendance and timesheets when the switches are introduced. */
+async function unlockAttendanceAndTimesheets() {
+  for (const plan of await Plan.findAll()) {
+    const features = normalizeFeatures(plan.features);
+    if ((features.attendance && features.timesheets) || !features.goals) continue;
+    await plan.update({ features: { ...features, attendance: true, timesheets: true } });
+    console.info(`[plans] ${plan.name} plan now includes attendance and timesheets`);
+  }
+}
+
 export async function ensureDefaultPlans() {
   if (await Plan.count()) {
     await backfillEmailFeatures();
@@ -367,6 +377,7 @@ export async function ensureDefaultPlans() {
     await unlockReleases();
     await unlockPublicShare();
     await unlockIntakeForms();
+    await unlockAttendanceAndTimesheets();
     return;
   }
   const plans = await Plan.bulkCreate(DEFAULT_PLANS);

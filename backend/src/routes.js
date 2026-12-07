@@ -58,6 +58,8 @@ import { organizationAdminRoutes, organizationRoutes, publicOrganizationRoutes }
 import superAdminRoutes from './modules/super-admin/super-admin.routes.js';
 import supportCallRoutes from './modules/support/support-call.routes.js';
 import goalRoutes from './modules/goals/goal.routes.js';
+import attendanceRoutes from './modules/attendance/attendance.routes.js';
+import timesheetRoutes from './modules/timesheets/timesheet.routes.js';
 import portfolioRoutes from './modules/portfolio/portfolio.routes.js';
 import roadmapRoutes from './modules/roadmap/roadmap.routes.js';
 import versionRoutes from './modules/versions/version.routes.js';
@@ -143,6 +145,8 @@ export function createApiRouter() {
     shareRoutes,
     intakeRoutes,
     goalRoutes,
+    attendanceRoutes,
+    timesheetRoutes,
     portfolioRoutes,
     roadmapRoutes,
     versionRoutes,

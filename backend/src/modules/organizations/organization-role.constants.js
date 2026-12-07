@@ -39,6 +39,11 @@ export const ORG_PERMISSIONS = [
     description: 'Chat with portal support',
   },
   {
+    key: 'workspace.hr',
+    label: 'HR: attendance & timesheets',
+    description: 'See everyone’s attendance and timesheets, correct records, close months and export payroll hours',
+  },
+  {
     key: 'project.create',
     label: 'Create projects',
     description: 'Create projects for teams (org-wide)',

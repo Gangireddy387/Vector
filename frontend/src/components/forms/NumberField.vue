@@ -69,7 +69,7 @@ const atMax = computed(() => numeric.value !== null && props.max !== undefined &
     :class="
       cn(
         'field-trigger group flex w-full items-stretch overflow-hidden rounded-md border border-border bg-card shadow-soft transition-[box-shadow,border-color,background-color] focus-within:border-ring/70 focus-within:ring-[3px] focus-within:ring-ring/20 hover:border-input',
-        size === 'sm' ? 'h-8' : 'h-9',
+        size === 'sm' ? 'h-8 pointer-coarse:h-10' : 'h-9 pointer-coarse:h-10',
         disabled && 'pointer-events-none opacity-50',
         props.class,
       )
@@ -78,7 +78,7 @@ const atMax = computed(() => numeric.value !== null && props.max !== undefined &
     <button
       type="button"
       tabindex="-1"
-      class="flex w-8 shrink-0 items-center justify-center border-r border-border text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
+      class="flex w-8 shrink-0 items-center justify-center pointer-coarse:w-11 border-r border-border text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
       :disabled="disabled || atMin"
       aria-label="Decrease"
       @click="stepBy(-1)"
@@ -109,7 +109,7 @@ const atMax = computed(() => numeric.value !== null && props.max !== undefined &
     <button
       type="button"
       tabindex="-1"
-      class="flex w-8 shrink-0 items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
+      class="flex w-8 shrink-0 items-center justify-center pointer-coarse:w-11 border-l border-border text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
       :disabled="disabled || atMax"
       aria-label="Increase"
       @click="stepBy(1)"

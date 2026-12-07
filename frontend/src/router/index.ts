@@ -12,6 +12,8 @@ import { dependencyRoutes } from '@/modules/dependencies/dependencies.routes'
 import { roadmapRoutes } from '@/modules/roadmap/roadmap.routes'
 import { releaseRoutes } from '@/modules/releases/releases.routes'
 import { goalRoutes } from '@/modules/goals/goals.routes'
+import { attendanceRoutes } from '@/modules/attendance/attendance.routes'
+import { timesheetRoutes } from '@/modules/timesheets/timesheets.routes'
 import { portfolioRoutes } from '@/modules/portfolio/portfolio.routes'
 import { wikiRoutes } from '@/modules/wiki/wiki.routes'
 import { planRoutes } from '@/modules/plan/plan.routes'
@@ -144,6 +146,8 @@ const routes: RouteRecordRaw[] = [
       ...adminRoutes,
       ...departmentRoutes,
       ...goalRoutes,
+      ...attendanceRoutes,
+      ...timesheetRoutes,
       ...portfolioRoutes,
       ...wikiRoutes,
       ...planRoutes,

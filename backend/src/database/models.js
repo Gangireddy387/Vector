@@ -75,6 +75,14 @@ import { WikiFile, WikiPage, WikiPageRevision } from '../modules/wiki/wiki.model
 import { ShowcasePortrait } from '../modules/marketing/showcase.model.js';
 import { ShareLink } from '../modules/shares/share.model.js';
 import { IntakeForm, IntakeSubmission } from '../modules/intake/intake.model.js';
+import {
+  AttendancePeriod,
+  AttendanceRecord,
+  AttendanceRegularization,
+  HrSetting,
+  OrgHoliday,
+} from '../modules/attendance/attendance.model.js';
+import { Timesheet } from '../modules/timesheets/timesheet.model.js';
 
 const cascade = { onDelete: 'CASCADE' };
 
@@ -410,6 +418,27 @@ Organization.hasMany(WorkspaceAuditLog, { as: 'auditLogs', foreignKey: 'organiza
 WorkspaceAuditLog.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
 WorkspaceAuditLog.belongsTo(User, { as: 'actor', foreignKey: 'actorId', onDelete: 'SET NULL' });
 
+// Attendance & timesheets (HR records)
+Organization.hasOne(HrSetting, { as: 'hrSetting', foreignKey: 'organizationId', ...cascade });
+HrSetting.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+Organization.hasMany(OrgHoliday, { as: 'holidays', foreignKey: 'organizationId', ...cascade });
+OrgHoliday.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+Organization.hasMany(AttendanceRecord, { as: 'attendanceRecords', foreignKey: 'organizationId', ...cascade });
+AttendanceRecord.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+AttendanceRecord.belongsTo(User, { as: 'user', foreignKey: 'userId', ...cascade });
+AttendanceRecord.belongsTo(User, { as: 'updatedBy', foreignKey: 'updatedById', onDelete: 'SET NULL' });
+Organization.hasMany(AttendanceRegularization, { as: 'regularizations', foreignKey: 'organizationId', ...cascade });
+AttendanceRegularization.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+AttendanceRegularization.belongsTo(User, { as: 'user', foreignKey: 'userId', ...cascade });
+AttendanceRegularization.belongsTo(User, { as: 'reviewedBy', foreignKey: 'reviewedById', onDelete: 'SET NULL' });
+Organization.hasMany(AttendancePeriod, { as: 'attendancePeriods', foreignKey: 'organizationId', ...cascade });
+AttendancePeriod.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+AttendancePeriod.belongsTo(User, { as: 'closedBy', foreignKey: 'closedById', onDelete: 'SET NULL' });
+Organization.hasMany(Timesheet, { as: 'timesheets', foreignKey: 'organizationId', ...cascade });
+Timesheet.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+Timesheet.belongsTo(User, { as: 'user', foreignKey: 'userId', ...cascade });
+Timesheet.belongsTo(User, { as: 'reviewedBy', foreignKey: 'reviewedById', onDelete: 'SET NULL' });
+
 export {
   sequelize,
   User,
@@ -439,6 +468,12 @@ export {
   CommentReaction,
   Attachment,
   WorkLog,
+  HrSetting,
+  OrgHoliday,
+  AttendanceRecord,
+  AttendanceRegularization,
+  AttendancePeriod,
+  Timesheet,
   WorkTimer,
   Activity,
   Notification,

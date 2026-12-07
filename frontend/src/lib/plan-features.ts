@@ -2,8 +2,10 @@ import {
   BarChart3,
   BellRing,
   BookOpen,
+  CalendarCheck,
   CalendarDays,
   Clock,
+  ClipboardClock,
   LayoutGrid,
   LayoutTemplate,
   ListTree,
@@ -54,6 +56,8 @@ export type PlanFeatureKey =
   | 'calendar'
   | 'attachments'
   | 'timeTracking'
+  | 'attendance'
+  | 'timesheets'
   | 'customSounds'
   | 'channelNotifications'
   | 'vcsLinks'
@@ -163,6 +167,20 @@ export const PLAN_FEATURES: PlanFeature[] = [
   },
   { key: 'attachments', label: 'File attachments', description: 'Upload files to tasks', icon: Paperclip, group: 'app' },
   { key: 'timeTracking', label: 'Time tracking', description: 'Log work time on tasks', icon: Clock, group: 'app' },
+  {
+    key: 'attendance',
+    label: 'Attendance',
+    description: 'Daily check-in and check-out, corrections approved by leads, month close and a payroll hand-off for HR',
+    icon: CalendarCheck,
+    group: 'app',
+  },
+  {
+    key: 'timesheets',
+    label: 'Timesheets',
+    description: 'Weekly timesheets submitted for manager approval and rolled up for HR payroll',
+    icon: ClipboardClock,
+    group: 'app',
+  },
   {
     key: 'customSounds',
     label: 'Custom ringtones & sounds',

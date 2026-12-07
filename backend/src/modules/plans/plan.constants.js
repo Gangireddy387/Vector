@@ -21,6 +21,10 @@ export const PLAN_FEATURES = [
   { key: 'calendar', label: 'Calendar & due-date sync' }, // personal calendar + assignee due events
   { key: 'attachments', label: 'File attachments' },
   { key: 'timeTracking', label: 'Time tracking' },
+  /** Daily check-in/out, regularization requests, month close and a payroll hand-off for HR. */
+  { key: 'attendance', label: 'Attendance' },
+  /** Weekly timesheets submitted for manager approval and rolled up for HR payroll. */
+  { key: 'timesheets', label: 'Timesheets' },
   { key: 'customSounds', label: 'Custom ringtones & sounds' },
   /** Slack Incoming Webhooks + Teams Incoming Webhooks for work events. */
   { key: 'channelNotifications', label: 'Slack & Teams notifications' },
@@ -84,7 +88,7 @@ export const DEFAULT_PLANS = [
     priceLabel: '₹999 / month',
     maxMembers: 25,
     maxProjects: 20,
-    features: features('aiAssistant', 'automations', 'recurringTasks', 'templates', 'customFields', 'customRoles', 'reports', 'roadmap', 'goals', 'portfolio', 'releases', 'wiki', 'chat', 'directMessages', 'teamChat', 'meetings', 'calendar', 'attachments', 'timeTracking', 'customSounds', 'channelNotifications', 'vcsLinks', 'webhooks', 'embedWorkspace', 'publicShare', 'intakeForms', ...EMAIL_FEATURE_KEYS),
+    features: features('aiAssistant', 'automations', 'recurringTasks', 'templates', 'customFields', 'customRoles', 'reports', 'roadmap', 'goals', 'portfolio', 'releases', 'wiki', 'chat', 'directMessages', 'teamChat', 'meetings', 'calendar', 'attachments', 'timeTracking', 'attendance', 'timesheets', 'customSounds', 'channelNotifications', 'vcsLinks', 'webhooks', 'embedWorkspace', 'publicShare', 'intakeForms', ...EMAIL_FEATURE_KEYS),
     isDefault: false,
     position: 1,
   },
