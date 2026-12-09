@@ -1,6 +1,7 @@
 import { Label, Project, Sprint, Status } from '../../database/models.js';
 import { currentOrganizationId } from '../../shared/context/request-context.js';
 import { ApiError } from '../../shared/errors/api-error.js';
+import { seedSampleHrData, wipeSampleHrData } from '../attendance/hr.sample.js';
 import { createComment } from '../comments/comment.service.js';
 import { createIssue, createLink } from '../issues/issue.service.js';
 import { startSprint } from '../sprints/sprint.service.js';
@@ -207,7 +208,13 @@ export async function createSampleProject(user) {
   });
   // Marked so the app can offer to delete it (with everything in it) in one click.
   const row = await Project.findByPk(created.id);
-  await row.update({ settings: { ...row.settings, isSample: true } });
+  const sampleHr = await seedSampleHrData({
+    user,
+    organizationId: currentOrganizationId(),
+    projectId: created.id,
+    projectName: created.name,
+  });
+  await row.update({ settings: { ...row.settings, isSample: true, sampleHr } });
 
   const [statuses, labels, sprint] = await Promise.all([
     Status.findAll({ where: { projectId: created.id } }),
@@ -277,12 +284,13 @@ export async function convertSampleProject(projectId, user, { mode = 'keep' } = 
   if (!project.settings?.isSample) throw ApiError.badRequest('This is not a sample project');
 
   if (mode === 'wipe') {
+    await wipeSampleHrData(project.settings?.sampleHr);
     await deleteProject(projectId);
     return { wiped: true, project: null };
   }
 
   const name = project.name.startsWith('Sample: ') ? project.name.slice('Sample: '.length).trim() || project.name : project.name;
-  const { isSample: _removed, ...restSettings } = project.settings ?? {};
+  const { isSample: _removed, sampleHr: _removedHr, ...restSettings } = project.settings ?? {};
   await project.update({
     name,
     description: 'Your project — converted from the Vector sample. Rename it and invite your team.',

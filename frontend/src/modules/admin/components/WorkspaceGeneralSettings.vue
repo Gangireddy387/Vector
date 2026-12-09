@@ -1,5 +1,22 @@
 <script setup lang="ts">
-import { Copy, Download, Monitor, Moon, Sun, Trash2, Upload } from 'lucide-vue-next'
+import {
+  AlertTriangle,
+  Building2,
+  Clock,
+  Copy,
+  Database,
+  Download,
+  Image,
+  Mail,
+  Monitor,
+  Moon,
+  Palette,
+  Shield,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import FormField from '@/components/common/FormField.vue'
@@ -313,14 +330,48 @@ async function deleteOrganization() {
 </script>
 
 <template>
-  <div class="space-y-3.5 sm:space-y-4">
-    <Card>
+  <div class="space-y-5">
+    <!-- Hero summary banner -->
+    <section
+      class="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-primary/[0.07] via-card to-card p-5 shadow-xs"
+    >
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3.5">
+          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">
+            <Building2 class="size-5" aria-hidden="true" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold tracking-tight">{{ workspace.settings.name }}</h2>
+              <span class="rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                /{{ workspace.settings.slug }}
+              </span>
+            </div>
+            <p class="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+              Manage your organization’s identity, branding, security policies, data retention, and backups.
+            </p>
+          </div>
+        </div>
+        <Button type="button" variant="outline" size="sm" class="shrink-0 gap-1.5 rounded-xl pointer-coarse:h-10" @click="copyLink">
+          <Copy class="size-3.5" aria-hidden="true" /> Copy workspace link
+        </Button>
+      </div>
+    </section>
+
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Name and address</CardTitle>
-        <CardDescription>
-          <span class="sm:hidden">Name in the sidebar and emails; address is the link your team opens.</span>
-          <span class="max-sm:hidden">The name appears in the sidebar and emails. The address is the link your team uses to open this organization.</span>
-        </CardDescription>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <Building2 class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Name and address</CardTitle>
+            <CardDescription class="text-xs">
+              <span class="sm:hidden">Name in the sidebar and emails; address is the link your team opens.</span>
+              <span class="max-sm:hidden">The name appears in the sidebar and emails. The address is the link your team uses to open this organization.</span>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <form class="space-y-4" @submit.prevent="save({ name: form.name.trim(), slug: form.slug }, 'Organization updated')">
@@ -344,10 +395,17 @@ async function deleteOrganization() {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Security</CardTitle>
-        <CardDescription>Require every member to turn on two-factor authentication before they can use {{ workspace.settings.name }}.</CardDescription>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Shield class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Security</CardTitle>
+            <CardDescription class="text-xs">Require every member to turn on two-factor authentication before they can use {{ workspace.settings.name }}.</CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <label class="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border/70 px-3.5 py-3">
@@ -367,36 +425,57 @@ async function deleteOrganization() {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Organization logo</CardTitle>
-        <CardDescription>Shown in the sidebar and the organization switcher for everyone in {{ workspace.settings.name }}.</CardDescription>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <Image class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Organization logo</CardTitle>
+            <CardDescription class="text-xs">Shown in the sidebar and the organization switcher for everyone in {{ workspace.settings.name }}.</CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <OrganizationLogoField />
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Workspace brand colour</CardTitle>
-        <CardDescription>
-          Buttons, links and highlights use this colour for everyone in
-          {{ workspace.settings.name }}. Pick a popular brand palette (Google, Instagram, Amazon…) or a Studio theme — sidebar tint stays soft unless you raise brightness.
-        </CardDescription>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
+            <Palette class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Workspace brand colour</CardTitle>
+            <CardDescription class="text-xs">
+              Buttons, links and highlights use this colour for everyone in
+              {{ workspace.settings.name }}. Pick a popular brand palette (Google, Instagram, Amazon…) or a Studio theme — sidebar tint stays soft unless you raise brightness.
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <OrganizationThemeField />
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Default colour mode</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <Sun class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Default colour mode</CardTitle>
         <CardDescription>
           Everyone in {{ workspace.settings.name }} sees this, and it changes right away for them. People who pick light, dark or system for themselves in
           Settings keep their own choice.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent class="space-y-3">
         <div
@@ -440,45 +519,71 @@ async function deleteOrganization() {
       </CardContent>
     </Card>
 
-    <Card v-if="showAiGrounding">
+    <Card v-if="showAiGrounding" class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>AI grounding</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Sparkles class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">AI grounding</CardTitle>
         <CardDescription>
           Tell Vector’s AI how {{ workspace.settings.name }} writes and what product facts it should prefer. Used by writing assist,
           chat answers and wiki generation. It also pulls a few matching wiki pages and tasks when helpful — no vector database required.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent class="space-y-4">
-        <FormField label="Instructions" for="ai-instructions" optional>
-          <Textarea
-            id="ai-instructions"
-            v-model="aiForm.instructions"
-            rows="6"
-            maxlength="4000"
-            placeholder="Example: Prefer short sentences. Our product is Vector. Never invent customer names. Use British spelling."
-            :disabled="isSavingAi"
-          />
-          <p class="mt-1 text-[11px] text-muted-foreground">{{ aiForm.instructions.length }}/4000 · Leave blank to use default AI behaviour.</p>
-        </FormField>
-        <div class="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="brand" class="max-sm:w-full" :loading="isSavingAi" :disabled="!isAiDirty" @click="saveAiGrounding">
+        <div class="rounded-xl border border-border/60 bg-muted/15 p-3.5">
+          <FormField label="Custom instructions" for="ai-instructions" optional>
+            <Textarea
+              id="ai-instructions"
+              v-model="aiForm.instructions"
+              rows="5"
+              maxlength="4000"
+              class="rounded-xl bg-background"
+              placeholder="Example: Prefer short sentences. Our product is Vector. Never invent customer names. Use British spelling."
+              :disabled="isSavingAi"
+            />
+          </FormField>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>Leave blank to use default AI behaviour.</span>
+            <span class="rounded-full bg-muted px-2 py-0.5 font-mono tabular-nums">{{ aiForm.instructions.length }} / 4000</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span v-if="isAiDirty" class="text-xs font-medium text-primary">Unsaved changes</span>
+          <span v-else />
+          <Button type="button" variant="brand" class="rounded-xl max-sm:w-full" :loading="isSavingAi" :disabled="!isAiDirty" @click="saveAiGrounding">
             Save AI instructions
           </Button>
-          <span v-if="isAiDirty" class="text-xs font-medium text-primary">Unsaved changes</span>
         </div>
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Invitation domains</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <Mail class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Invitation domains</CardTitle>
         <CardDescription>
           Limit who can be invited into {{ workspace.settings.name }} by email domain (for example
           <code class="text-xs">company.com</code>). Applies to People invites and to project invites that bring someone new into the organization.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent class="space-y-4">
-        <label class="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border/70 px-3.5 py-3">
+        <label
+          :class="[
+            'flex cursor-pointer items-start justify-between gap-4 rounded-xl border px-4 py-3.5 transition-colors',
+            inviteForm.restrictDomains ? 'border-primary/35 bg-primary/[0.04]' : 'border-border/70 bg-muted/15',
+          ]"
+        >
           <span class="min-w-0">
             <span class="block text-sm font-medium">Restrict invites to listed domains</span>
             <span class="mt-0.5 block text-xs text-muted-foreground">
@@ -492,35 +597,75 @@ async function deleteOrganization() {
             @update:model-value="(value: boolean) => (inviteForm.restrictDomains = value)"
           />
         </label>
-        <FormField label="Allowed domains" for="invite-domains" :error="fieldErrors['invitePolicy.allowedDomains']">
-          <Input
-            id="invite-domains"
-            v-model="inviteForm.domainsText"
-            placeholder="company.com, partner.org"
-            :disabled="isSavingInvite"
-          />
-          <p class="mt-1 text-[11px] text-muted-foreground">Comma-separated. Example: acme.com, acme.co.uk</p>
-        </FormField>
-        <div class="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="brand" class="max-sm:w-full" :loading="isSavingInvite" :disabled="!isInviteDirty" @click="saveInvitePolicy">
+        <div class="space-y-2 rounded-xl border border-border/60 bg-muted/15 p-3.5">
+          <FormField label="Allowed domains" for="invite-domains" :error="fieldErrors['invitePolicy.allowedDomains']">
+            <Input
+              id="invite-domains"
+              v-model="inviteForm.domainsText"
+              class="rounded-xl bg-background"
+              placeholder="company.com, partner.org"
+              :disabled="isSavingInvite"
+            />
+            <p class="mt-1 text-[11px] text-muted-foreground">Comma-separated. Example: acme.com, acme.co.uk</p>
+          </FormField>
+          <div v-if="parsedInviteDomains.length" class="flex flex-wrap gap-1.5 pt-1">
+            <span
+              v-for="domain in parsedInviteDomains"
+              :key="domain"
+              class="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300"
+            >
+              @{{ domain }}
+            </span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span v-if="isInviteDirty" class="text-xs font-medium text-primary">Unsaved changes</span>
+          <span v-else />
+          <Button type="button" variant="brand" class="rounded-xl max-sm:w-full" :loading="isSavingInvite" :disabled="!isInviteDirty" @click="saveInvitePolicy">
             Save invitation policy
           </Button>
-          <span v-if="isInviteDirty" class="text-xs font-medium text-primary">Unsaved changes</span>
         </div>
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Data retention</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <Clock class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Data retention</CardTitle>
         <CardDescription>
           How long {{ workspace.settings.name }} keeps audit logs, activity, notifications, transcripts and recordings. Use
           <strong>0</strong> to keep forever. A nightly job deletes anything older.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent class="space-y-4">
         <div class="grid gap-3 sm:grid-cols-2">
-          <FormField v-for="field in RETENTION_FIELDS" :key="field.key" :label="field.label" :for="`retention-${field.key}`">
+          <div
+            v-for="field in RETENTION_FIELDS"
+            :key="field.key"
+            class="flex flex-col justify-between gap-2.5 rounded-xl border border-border/60 bg-muted/15 p-3.5"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <label :for="`retention-${field.key}`" class="block text-xs font-semibold text-foreground">{{ field.label }}</label>
+                <p class="mt-0.5 text-[11px] text-muted-foreground">{{ field.hint }}</p>
+              </div>
+              <span
+                class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums"
+                :class="
+                  Number(retentionForm[field.key] || 0) === 0
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                "
+              >
+                {{ Number(retentionForm[field.key] || 0) === 0 ? 'Forever' : `${retentionForm[field.key]}d` }}
+              </span>
+            </div>
             <div class="flex items-center gap-2">
               <Input
                 :id="`retention-${field.key}`"
@@ -528,31 +673,38 @@ async function deleteOrganization() {
                 type="number"
                 min="0"
                 max="3650"
-                class="max-w-[8rem]"
+                class="h-8 max-w-[7rem] rounded-lg bg-background tabular-nums"
                 :disabled="isSavingRetention"
               />
-              <span class="text-xs text-muted-foreground">days</span>
+              <span class="text-xs text-muted-foreground">days (0 = keep forever)</span>
             </div>
-            <p class="mt-1 text-[11px] text-muted-foreground">{{ field.hint }}</p>
-          </FormField>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="brand" class="max-sm:w-full" :loading="isSavingRetention" :disabled="!isRetentionDirty" @click="saveRetention">
-            Save retention
-          </Button>
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span v-if="isRetentionDirty" class="text-xs font-medium text-primary">Unsaved changes</span>
+          <span v-else />
+          <Button type="button" variant="brand" class="rounded-xl max-sm:w-full" :loading="isSavingRetention" :disabled="!isRetentionDirty" @click="saveRetention">
+            Save retention policy
+          </Button>
         </div>
       </CardContent>
     </Card>
 
-    <Card>
+    <Card class="rounded-2xl border-border/70 shadow-xs">
       <CardHeader>
-        <CardTitle>Backup &amp; restore</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Database class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">Backup &amp; restore</CardTitle>
         <CardDescription>
           Download a JSON backup of {{ workspace.settings.name }}: people, departments, projects, tasks, comments, links, automations and
           attachment files (embedded when under size limits). Restore merges into this organization — it creates new projects (keys get a
           suffix if taken), matches people by email, and restores embedded files. It never creates login accounts or copies Stripe billing.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button variant="outline" class="max-sm:w-full" :loading="isExporting" @click="exportBackup">
@@ -633,13 +785,20 @@ async function deleteOrganization() {
       </DialogContent>
     </Dialog>
 
-    <Card class="border-destructive/30">
+    <Card class="rounded-2xl border-destructive/30 shadow-xs">
       <CardHeader>
-        <CardTitle class="text-destructive">Delete organization</CardTitle>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+            <AlertTriangle class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold text-destructive">Delete organization</CardTitle>
         <CardDescription>
           Permanently deletes {{ workspace.settings.name }} with all of its projects, tasks, chat and reports. People keep their accounts and any other
           organizations.
-        </CardDescription>
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <Button variant="destructive" class="max-sm:w-full" @click="isDeleteOpen = true"><Trash2 /> Delete organization</Button>

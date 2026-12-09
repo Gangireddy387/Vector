@@ -32,7 +32,11 @@ const pendingCount = ref(0)
 
 async function loadPending() {
   try {
-    pendingCount.value = (await attendanceApi.listRegularizations('team', 'pending')).length
+    const [regs, lates] = await Promise.all([
+      attendanceApi.listRegularizations('team', 'pending'),
+      access.value?.hr ? attendanceApi.listLateRequests('pending') : Promise.resolve([]),
+    ])
+    pendingCount.value = regs.length + lates.length
   } catch {
     // The count is a nicety; the tab itself shows any error.
   }
@@ -81,7 +85,7 @@ const description = computed(() => {
       </Tabs>
 
       <TeamRegisterTab v-if="tab === 'register'" :can-edit="Boolean(access?.hr)" @loaded="(value) => (scope = value)" />
-      <TeamRequestsTab v-else :current-user-id="auth.user?.id ?? null" @decided="loadPending" />
+      <TeamRequestsTab v-else :current-user-id="auth.user?.id ?? null" :is-hr="Boolean(access?.hr)" :is-admin="Boolean(access?.admin)" @decided="loadPending" />
     </template>
   </PageFrame>
 </template>

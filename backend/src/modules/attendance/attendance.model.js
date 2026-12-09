@@ -63,7 +63,24 @@ AttendanceRecord.init(
     source: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'web' },
     workMode: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'office' },
     note: { type: DataTypes.STRING(500), allowNull: true },
+    /** Why they arrived late, written by the person themselves (not a correction, so the punch times do not change). */
+    lateReason: { type: DataTypes.STRING(500), allowNull: true },
+    lateReasonAt: { type: DataTypes.DATE, allowNull: true },
+    /** pending | approved | rejected — decided only by Org Admin or HR (can self-approve). */
+    lateReasonStatus: { type: DataTypes.STRING(16), allowNull: true },
+    lateReasonReviewedById: { type: DataTypes.UUID, allowNull: true },
+    lateReasonReviewedAt: { type: DataTypes.DATE, allowNull: true },
+    lateReasonReviewNote: { type: DataTypes.STRING(500), allowNull: true },
     updatedById: { type: DataTypes.UUID, allowNull: true },
+    /** Punch telemetry — captured on web punch-in/out and visible only to organization admins. */
+    checkInIp: { type: DataTypes.STRING(64), allowNull: true },
+    checkOutIp: { type: DataTypes.STRING(64), allowNull: true },
+    checkInLat: { type: DataTypes.DOUBLE, allowNull: true },
+    checkInLng: { type: DataTypes.DOUBLE, allowNull: true },
+    checkInAccuracy: { type: DataTypes.INTEGER, allowNull: true },
+    checkOutLat: { type: DataTypes.DOUBLE, allowNull: true },
+    checkOutLng: { type: DataTypes.DOUBLE, allowNull: true },
+    checkOutAccuracy: { type: DataTypes.INTEGER, allowNull: true },
   },
   {
     sequelize,

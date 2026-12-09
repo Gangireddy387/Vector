@@ -3,6 +3,7 @@ import { Clock3 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 import type { CalendarDay, DayStatus } from '../attendance.api'
+import { holidayVisualFor } from '../holiday-icons'
 import { LEGEND_STATUSES, STATUS_META, dayLabel, leadingBlanks, timeRange } from '../utils'
 
 /**
@@ -51,8 +52,12 @@ const SHORT: Partial<Record<DayStatus, string>> = {
 
 <template>
   <div class="space-y-3">
-    <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5">
-      <div v-for="weekday in WEEKDAYS" :key="weekday" class="pb-0.5 text-center text-[10px] font-medium text-muted-foreground uppercase sm:text-[11px]">
+    <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+      <div
+        v-for="weekday in WEEKDAYS"
+        :key="weekday"
+        class="pb-1 text-center text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:text-[11px]"
+      >
         {{ weekday }}
       </div>
       <div v-for="index in blanks" :key="`blank-${index}`" aria-hidden="true" />
@@ -66,27 +71,40 @@ const SHORT: Partial<Record<DayStatus, string>> = {
         :aria-label="describe(day)"
         :class="
           cn(
-            'relative flex min-h-[3.25rem] min-w-0 flex-col items-start justify-between overflow-hidden rounded-md border p-1 text-left sm:min-h-[4.75rem] sm:p-1.5',
+            'relative flex min-h-[3.25rem] min-w-0 flex-col items-start justify-between overflow-hidden rounded-lg border p-1.5 text-left transition sm:min-h-[5rem] sm:rounded-xl sm:p-2',
             STATUS_META[day.status].cell,
             isSelectable(day) &&
-              'cursor-pointer transition hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:outline-none dark:hover:brightness-125',
-            day.date === today && 'ring-2 ring-primary/60',
-            selectedDate === day.date && 'ring-2 ring-foreground/70',
+              'cursor-pointer hover:-translate-y-px hover:shadow-soft focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:outline-none',
+            day.date === today && 'ring-2 ring-primary/70 ring-offset-1 ring-offset-card',
+            selectedDate === day.date && 'ring-2 ring-foreground/80',
           )
         "
         @click="isSelectable(day) && emit('select', day)"
       >
-        <span class="flex w-full items-start justify-between gap-1">
-          <span class="text-xs leading-none font-semibold tabular-nums sm:text-[13px]">{{ dayNumber(day.date) }}</span>
+        <span class="flex w-full items-center justify-between gap-1">
+          <span
+            :class="[
+              'inline-flex items-center justify-center text-xs leading-none font-semibold tabular-nums sm:text-[13px]',
+              day.date === today && 'size-5 rounded-full bg-primary text-[11px] text-primary-foreground sm:size-6 sm:text-xs',
+            ]"
+          >
+            {{ dayNumber(day.date) }}
+          </span>
           <span v-if="day.pendingRegularization" class="flex items-center text-amber-600 dark:text-warning" title="Correction request pending">
-            <Clock3 class="size-3" />
+            <Clock3 class="size-3.5" />
             <span class="sr-only">Correction request pending</span>
           </span>
+          <component
+            :is="holidayVisualFor(day.holiday.name).icon"
+            v-else-if="day.holiday"
+            class="hidden size-3.5 shrink-0 opacity-75 sm:block"
+            aria-hidden="true"
+          />
         </span>
         <span class="hidden w-full min-w-0 space-y-0.5 sm:block">
-          <span v-if="day.holiday" class="block truncate text-[10px] leading-tight font-medium">{{ day.holiday.name }}</span>
-          <span v-else class="block truncate text-[10px] leading-tight font-medium">{{ STATUS_META[day.status].label }}</span>
-          <span v-if="day.record?.checkInAt" class="block truncate text-[10px] leading-tight tabular-nums opacity-80">
+          <span v-if="day.holiday" class="block truncate text-[11px] leading-tight font-semibold">{{ day.holiday.name }}</span>
+          <span v-else class="block truncate text-[11px] leading-tight font-medium">{{ STATUS_META[day.status].label }}</span>
+          <span v-if="day.record?.checkInAt" class="block truncate text-[10px] leading-tight tabular-nums opacity-75">
             {{ timeRange(day.record.checkInAt, day.record.checkOutAt, timeZone) }}
           </span>
         </span>
@@ -95,9 +113,9 @@ const SHORT: Partial<Record<DayStatus, string>> = {
       </component>
     </div>
 
-    <ul class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground" aria-label="Legend">
+    <ul class="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground" aria-label="Legend">
       <li v-for="status in LEGEND_STATUSES" :key="status" class="flex items-center gap-1.5">
-        <span :class="cn('size-2.5 rounded-sm', STATUS_META[status].dot)" aria-hidden="true" />
+        <span :class="cn('size-2.5 rounded-full', STATUS_META[status].dot)" aria-hidden="true" />
         <span>{{ STATUS_META[status].label }}<span v-if="SHORT[status]" class="sm:hidden" aria-hidden="true"> ({{ SHORT[status] }})</span></span>
       </li>
       <li class="flex items-center gap-1.5">

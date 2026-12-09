@@ -10,12 +10,37 @@ export const idParams = z.object({ id: uuid });
 export const recordParams = z.object({ recordId: uuid });
 export const periodParams = z.object({ year: z.coerce.number().int().min(2000).max(2100), month: z.coerce.number().int().min(1).max(12) });
 
-export const punchInBody = z.object({ workMode: z.enum(ATTENDANCE_WORK_MODES).optional() }).default({});
+const location = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    accuracy: z.number().min(0).max(100000).optional(),
+  })
+  .optional();
+
+export const punchInBody = z.object({ workMode: z.enum(ATTENDANCE_WORK_MODES).optional(), location }).default({});
+export const punchOutBody = z.object({ location }).default({});
 
 export const calendarQuery = z.object({ month, userId: uuid.optional() });
 export const dailyQuery = z.object({ date: dateOnly, search: z.string().trim().max(80).optional() });
 export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()) });
-export const payrollQuery = z.object({ month, format: z.enum(['json', 'csv']).default('json') });
+export const onlineHolidaysQuery = z.object({
+  country: z.string().trim().length(2, 'Use a 2-letter country code'),
+  year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()),
+});
+export const importHolidaysBody = z.object({
+  holidays: z
+    .array(
+      z.object({
+        date: dateOnly,
+        name: z.string().trim().min(1).max(120),
+        isOptional: z.boolean().default(false),
+      }),
+    )
+    .min(1, 'Select at least one holiday to import')
+    .max(200),
+});
+export const payrollQuery = z.object({ month, format: z.enum(['json', 'csv', 'xlsx', 'doc']).default('json') });
 
 export const saveRecordBody = z.object({
   userId: uuid,
@@ -38,6 +63,13 @@ export const requestRegularizationBody = z.object({
   reason: z.string().trim().min(5, 'Explain what happened (at least 5 characters)').max(500),
 });
 export const rejectBody = z.object({ note: z.string().trim().max(500).optional() }).default({});
+export const lateReasonBody = z.object({
+  workDate: dateOnly.optional(),
+  reason: z.string().trim().min(5, 'Tell us why you were late (at least 5 characters)').max(500),
+});
+export const listLateRequestsQuery = z.object({
+  status: z.enum(['pending', 'approved', 'rejected']).optional(),
+});
 
 export const settingsBody = z
   .object({

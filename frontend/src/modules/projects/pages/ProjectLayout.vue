@@ -96,7 +96,7 @@ async function keepSample() {
 async function wipeSample() {
   const ok = await confirm({
     title: 'Wipe the sample and start fresh?',
-    description: 'All of its tasks, sprints, comments, chat and history are removed for everyone. This cannot be undone.',
+    description: 'All of its tasks, sprints, comments, chat, history, and sample attendance & timesheet records are removed for everyone. This cannot be undone.',
     confirmLabel: 'Wipe sample',
     destructive: true,
   })

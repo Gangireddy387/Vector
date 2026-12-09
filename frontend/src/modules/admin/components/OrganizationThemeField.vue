@@ -205,8 +205,8 @@ const brightnessDirty = computed(
       </p>
     </div>
 
-    <div class="space-y-4" @pointerleave="restoreSaved">
-      <div class="space-y-2">
+    <div class="space-y-3" @pointerleave="restoreSaved">
+      <div class="space-y-2.5 rounded-xl border border-border/60 bg-muted/15 p-3.5">
         <div>
           <p class="text-[13px] font-medium text-foreground">Popular brands</p>
           <p class="text-[11.5px] text-muted-foreground">One clear hue each — Google, Instagram, Amazon, Spotify, Netflix, Slack.</p>

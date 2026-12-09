@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { KeyRound, Plus, Trash2 } from 'lucide-vue-next'
+import { KeyRound, Plus, Shield, Sparkles, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label as FormLabel } from '@/components/ui/label'
@@ -131,92 +131,167 @@ async function remove(role: OrganizationRole) {
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle class="flex items-center gap-2"><KeyRound class="size-4" /> Custom roles</CardTitle>
-      <CardDescription>
-        Delegate workspace work — people, billing, departments — without making someone a full admin.
-      </CardDescription>
-    </CardHeader>
-    <CardContent class="space-y-5">
-      <EmptyState
-        v-if="!canUse"
-        title="Pro feature"
-        description="Custom roles are included on Pro and Enterprise. Ask an organization admin to upgrade."
-      />
+  <div class="space-y-5">
+    <!-- Hero banner -->
+    <section
+      class="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-primary/[0.07] via-card to-card p-5 shadow-xs"
+    >
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3.5">
+          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">
+            <KeyRound class="size-5" aria-hidden="true" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold tracking-tight">Custom roles</h2>
+              <Badge v-if="canUse" variant="secondary" class="gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums">
+                <Sparkles class="size-3" aria-hidden="true" />
+                {{ roles.length }} {{ roles.length === 1 ? 'role' : 'roles' }}
+              </Badge>
+            </div>
+            <p class="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+              Delegate workspace responsibilities — HR, people, billing, departments — without making someone a full Organization Admin.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
 
-      <template v-else>
-        <ul class="space-y-3">
-          <li v-for="role in roles" :key="role.id" class="rounded-md border p-3">
-            <div class="mb-2 flex items-start gap-2">
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">{{ role.name }}</p>
-                <p v-if="role.description" class="text-xs text-muted-foreground">{{ role.description }}</p>
-                <p class="font-mono text-[10px] text-muted-foreground">{{ role.key }}</p>
+    <EmptyState
+      v-if="!canUse"
+      title="Pro feature"
+      description="Custom roles are included on Pro and Enterprise. Ask an organization admin to upgrade."
+    />
+
+    <template v-else>
+      <!-- Existing roles -->
+      <section aria-label="Configured custom roles" class="space-y-3.5">
+        <div
+          v-for="role in roles"
+          :key="role.id"
+          class="rounded-2xl border border-border/70 bg-card p-4 shadow-xs transition-shadow hover:shadow-sm"
+        >
+          <div class="mb-3.5 flex items-start justify-between gap-3 border-b border-border/50 pb-3">
+            <div class="flex min-w-0 items-start gap-3">
+              <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                <Shield class="size-4" aria-hidden="true" />
               </div>
-              <Button
-                v-if="canEdit"
-                variant="ghost"
-                size="icon-sm"
-                :aria-label="`Delete ${role.name}`"
-                @click="remove(role)"
-              >
-                <Trash2 />
-              </Button>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-semibold tracking-tight">{{ role.name }}</p>
+                  <Badge variant="outline" class="rounded-full px-2 py-0 text-[10px] font-medium tabular-nums">
+                    {{ role.permissions.length }} {{ role.permissions.length === 1 ? 'permission' : 'permissions' }}
+                  </Badge>
+                  <span class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{{ role.key }}</span>
+                </div>
+                <p v-if="role.description" class="mt-0.5 text-xs text-muted-foreground">{{ role.description }}</p>
+              </div>
             </div>
-            <div class="grid gap-2 sm:grid-cols-2">
-              <label v-for="item in catalog" :key="`${role.id}-${item.key}`" class="flex items-start gap-2 text-sm">
-                <Checkbox
-                  class="mt-0.5"
-                  :model-value="role.permissions.includes(item.key)"
-                  :disabled="!canEdit"
-                  @update:model-value="(value) => toggleRolePermission(role, item.key, value === true)"
-                />
-                <span>
-                  <span class="font-medium">{{ item.label }}</span>
-                  <span class="block text-xs text-muted-foreground">{{ item.description }}</span>
-                </span>
-              </label>
-            </div>
-          </li>
-          <li v-if="!roles.length" class="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
-            No custom roles yet
-          </li>
-        </ul>
+            <Button
+              v-if="canEdit"
+              variant="ghost"
+              size="icon-sm"
+              class="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              :aria-label="`Delete ${role.name}`"
+              @click="remove(role)"
+            >
+              <Trash2 class="size-4" />
+            </Button>
+          </div>
 
-        <form v-if="canEdit" class="space-y-3 border-t pt-4" @submit.prevent="create">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="space-y-1.5">
-              <FormLabel for="role-name">Name</FormLabel>
-              <Input id="role-name" v-model="name" placeholder="e.g. People manager" />
-            </div>
-            <div class="space-y-1.5">
-              <FormLabel for="role-description">Description</FormLabel>
-              <Input id="role-description" v-model="description" placeholder="Optional" />
-            </div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label
+              v-for="item in catalog"
+              :key="`${role.id}-${item.key}`"
+              :class="[
+                'flex items-start gap-2.5 rounded-xl border p-2.5 text-sm transition-colors',
+                canEdit ? 'cursor-pointer' : 'cursor-default',
+                role.permissions.includes(item.key)
+                  ? 'border-primary/30 bg-primary/[0.04]'
+                  : 'border-border/60 bg-background/50 hover:border-border',
+              ]"
+            >
+              <Checkbox
+                class="mt-0.5"
+                :model-value="role.permissions.includes(item.key)"
+                :disabled="!canEdit"
+                @update:model-value="(value) => toggleRolePermission(role, item.key, value === true)"
+              />
+              <span class="min-w-0">
+                <span class="block text-xs font-semibold text-foreground">{{ item.label }}</span>
+                <span class="block text-[11px] leading-snug text-muted-foreground">{{ item.description }}</span>
+              </span>
+            </label>
           </div>
-          <div class="space-y-2">
-            <FormLabel>Permissions</FormLabel>
-            <div class="grid gap-2 sm:grid-cols-2">
-              <label v-for="item in catalog" :key="item.key" class="flex items-start gap-2 text-sm">
-                <Checkbox
-                  class="mt-0.5"
-                  :model-value="selected.includes(item.key)"
-                  @update:model-value="(value) => togglePermission(item.key, value === true)"
-                />
-                <span>
-                  <span class="font-medium">{{ item.label }}</span>
-                  <span class="block text-xs text-muted-foreground">{{ item.description }}</span>
-                </span>
-              </label>
-            </div>
+        </div>
+
+        <div
+          v-if="!roles.length"
+          class="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-8 text-center"
+        >
+          <p class="text-sm font-medium text-foreground">No custom roles yet</p>
+          <p class="mt-1 text-xs text-muted-foreground">Create your first role below (for example, HR) and assign permissions.</p>
+        </div>
+      </section>
+
+      <!-- Create new role -->
+      <form
+        v-if="canEdit"
+        class="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
+        @submit.prevent="create"
+      >
+        <div class="border-b border-border/50 pb-3">
+          <h3 class="text-sm font-semibold tracking-tight">Create a new role</h3>
+          <p class="text-xs text-muted-foreground">Pick a name and select the permissions this role should have.</p>
+        </div>
+
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <FormLabel for="role-name" class="text-xs font-medium">Role name</FormLabel>
+            <Input id="role-name" v-model="name" placeholder="e.g. HR Manager" class="rounded-xl" />
           </div>
-          <Button type="submit" :disabled="isSaving || !name.trim() || !selected.length">
-            <Plus /> Add role
+          <div class="space-y-1.5">
+            <FormLabel for="role-description" class="text-xs font-medium">Description</FormLabel>
+            <Input id="role-description" v-model="description" placeholder="Optional short summary" class="rounded-xl" />
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <FormLabel class="text-xs font-medium">Permissions</FormLabel>
+            <span class="text-[11px] text-muted-foreground tabular-nums">{{ selected.length }} selected</span>
+          </div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label
+              v-for="item in catalog"
+              :key="item.key"
+              :class="[
+                'flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-sm transition-colors',
+                selected.includes(item.key)
+                  ? 'border-primary/35 bg-primary/[0.05]'
+                  : 'border-border/60 bg-background/50 hover:border-border',
+              ]"
+            >
+              <Checkbox
+                class="mt-0.5"
+                :model-value="selected.includes(item.key)"
+                @update:model-value="(value) => togglePermission(item.key, value === true)"
+              />
+              <span class="min-w-0">
+                <span class="block text-xs font-semibold text-foreground">{{ item.label }}</span>
+                <span class="block text-[11px] leading-snug text-muted-foreground">{{ item.description }}</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <Button type="submit" class="gap-1.5 rounded-xl pointer-coarse:h-10" :disabled="isSaving || !name.trim() || !selected.length">
+            <Plus class="size-4" /> Create role
           </Button>
-        </form>
-        <p v-else class="text-sm text-muted-foreground">Ask an admin with the “Manage roles” permission to edit roles.</p>
-      </template>
-    </CardContent>
-  </Card>
+        </div>
+      </form>
+      <p v-else class="text-xs text-muted-foreground">Ask an admin with the “Manage roles” permission to edit roles.</p>
+    </template>
+  </div>
 </template>

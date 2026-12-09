@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Fingerprint, Plus } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { holidayVisualFor } from '@/modules/attendance/holiday-icons'
 import { type EntryDraft, OVERLAP_ISSUE, draftMinutes, formatDurationInput, formatHoursMinutes, isDayLocked } from '../timesheet-format'
 import { type DayInfo, type StateTone, dayState, dayTile, dayTimeline, localTime, overlappingDraftKeys } from '../timesheet-grid'
 import TimesheetEntryRow from './TimesheetEntryRow.vue'
@@ -55,6 +56,8 @@ const state = computed(() => dayState(total.value, props.day))
 const overlapping = computed(() => overlappingDraftKeys(props.entries))
 const timeline = computed(() => dayTimeline(props.entries, props.day))
 const hasPunch = computed(() => Boolean(props.day.checkInAt))
+const isHoliday = computed(() => props.day.kind === 'holiday')
+const holidayVisual = computed(() => (props.day.holiday || isHoliday.value ? holidayVisualFor(props.day.holiday || 'Holiday') : null))
 
 const KIND_PILL: Record<string, { text: string; tone: string }> = {
   weekly_off: { text: 'Weekly off', tone: 'bg-muted text-muted-foreground ring-border' },
@@ -98,7 +101,14 @@ const totalText = computed(() => (total.value ? formatDurationInput(total.value)
   -->
   <section
     :aria-label="`${tile.long} ${tile.day} ${tile.month}`"
-    :class="['@container border-b border-border/60 last:border-b-0', off && !entries.length && 'bg-muted/30']"
+    :class="[
+      '@container border-b border-border/60 last:border-b-0',
+      isHoliday
+        ? 'bg-gradient-to-r from-info/[0.05] via-info/[0.02] to-transparent'
+        : day.holiday
+          ? 'bg-gradient-to-r from-amber-500/[0.04] via-transparent to-transparent'
+          : off && !entries.length && 'bg-muted/30',
+    ]"
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-3 px-3 py-3.5 sm:px-4 sm:py-4 @6xl:grid-cols-[10.5rem_minmax(0,1fr)_7rem]">
       <!-- Date -->
@@ -108,13 +118,17 @@ const totalText = computed(() => (total.value ? formatDurationInput(total.value)
             'flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5 leading-none ring-1 ring-inset',
             isToday
               ? 'bg-primary text-primary-foreground ring-primary'
-              : off
-                ? 'bg-muted text-muted-foreground ring-border/60'
-                : 'bg-card text-foreground ring-border',
+              : isHoliday
+                ? 'bg-info/10 text-info ring-info/25'
+                : day.holiday
+                  ? 'bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300'
+                  : off
+                    ? 'bg-muted text-muted-foreground ring-border/60'
+                    : 'bg-card text-foreground ring-border',
           ]"
           aria-hidden="true"
         >
-          <span :class="['text-[10px] font-semibold tracking-wide uppercase', isToday ? 'text-primary-foreground/85' : 'text-muted-foreground']">
+          <span :class="['text-[10px] font-semibold tracking-wide uppercase', isToday ? 'text-primary-foreground/85' : isHoliday ? 'text-info/80' : 'text-muted-foreground']">
             {{ tile.weekday }}
           </span>
           <span class="mt-1 text-lg font-semibold tabular-nums">{{ tile.day }}</span>
@@ -130,8 +144,14 @@ const totalText = computed(() => (total.value ? formatDurationInput(total.value)
             >
               {{ KIND_PILL[day.kind]!.text }}
             </span>
+            <span
+              v-else-if="day.holiday"
+              class="rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold text-amber-700 ring-1 ring-amber-500/25 ring-inset dark:text-amber-300"
+            >
+              Optional holiday
+            </span>
           </p>
-          <p v-if="day.kind === 'holiday' && day.holiday && entries.length" class="mt-0.5 line-clamp-2 text-xs text-muted-foreground" :title="day.holiday">
+          <p v-if="day.holiday && (day.kind !== 'holiday' || entries.length || day.future)" class="mt-0.5 line-clamp-2 text-xs text-muted-foreground" :title="day.holiday">
             {{ day.holiday }}
           </p>
           <p
@@ -197,8 +217,32 @@ const totalText = computed(() => (total.value ? formatDurationInput(total.value)
           />
         </div>
 
-        <div v-if="emptyLabel || showAdd" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p v-if="emptyLabel" class="flex min-h-8 min-w-0 items-center text-xs text-muted-foreground">{{ emptyLabel }}</p>
+        <div
+          v-if="holidayVisual && !entries.length"
+          :class="[
+            'flex items-center gap-3 rounded-xl px-3.5 py-2.5 ring-1 ring-inset',
+            isHoliday
+              ? 'bg-info/[0.06] ring-info/20'
+              : 'bg-amber-500/[0.06] ring-amber-500/20',
+          ]"
+        >
+          <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+            :class="holidayVisual.tone"
+            aria-hidden="true"
+          >
+            <component :is="holidayVisual.icon" class="size-4" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-foreground">{{ day.holiday || 'Holiday' }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ isHoliday ? 'Company holiday — no hours required' : 'Optional holiday — normal working day' }}
+            </p>
+          </div>
+        </div>
+
+        <div v-if="(emptyLabel && !holidayVisual) || showAdd" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p v-if="emptyLabel && !holidayVisual" class="flex min-h-8 min-w-0 items-center text-xs text-muted-foreground">{{ emptyLabel }}</p>
           <button
             v-if="showAdd"
             type="button"

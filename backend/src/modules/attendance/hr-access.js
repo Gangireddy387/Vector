@@ -3,12 +3,23 @@ import { Department, OrganizationMember, Team, TeamMember, User } from '../../da
 import { ApiError } from '../../shared/errors/api-error.js';
 import { USER_SUMMARY_ATTRIBUTES } from '../users/user.model.js';
 
+/** Org admin only (strictly higher than HR — used for sensitive punch IP/GPS telemetry). */
+export const isOrgAdmin = (req) => req.organizationRole === 'admin';
+
 /** HR = organization admins, or a custom role that includes the `workspace.hr` permission. */
 export const isHr = (req) => req.organizationRole === 'admin' || (req.organizationPermissions ?? []).includes('workspace.hr');
 
 export function requireHr(req, _res, next) {
   if (!isHr(req)) throw ApiError.forbidden('Only HR can do this');
   next();
+}
+
+/** Organization admins (used for late-arrival approvals — never team leads). */
+export async function hrAdminIdsFor(organizationId, { excludeUserId = null } = {}) {
+  const where = { organizationId, role: 'admin', status: 'active' };
+  if (excludeUserId) where.userId = { [Op.ne]: excludeUserId };
+  const admins = await OrganizationMember.findAll({ where, attributes: ['userId'] });
+  return admins.map((admin) => admin.userId);
 }
 
 /** Team lead and department head for each team the person is in (never the person themselves). */

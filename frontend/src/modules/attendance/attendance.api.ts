@@ -23,6 +23,12 @@ export type WorkMode = 'office' | 'remote'
 export type RegularizationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type MissedTimesheetAction = 'flag' | 'lop'
 
+export interface PunchLocation {
+  lat: number
+  lng: number
+  accuracy?: number | null
+}
+
 export interface AttendanceRecord {
   id: string
   userId: string
@@ -36,6 +42,31 @@ export interface AttendanceRecord {
   source: string
   workMode: WorkMode
   note: string | null
+  /** Present only for organization admins. */
+  checkInIp?: string | null
+  checkOutIp?: string | null
+  checkInLocation?: PunchLocation | null
+  checkOutLocation?: PunchLocation | null
+  /** Why they were late, written by the person. */
+  lateReason?: string | null
+  lateReasonAt?: string | null
+  lateReasonStatus?: 'pending' | 'approved' | 'rejected' | null
+  lateReasonReviewedAt?: string | null
+  lateReasonReviewNote?: string | null
+}
+
+export interface LateRequest {
+  id: string
+  userId: string
+  user: PersonSummary | null
+  workDate: string
+  checkInAt: string | null
+  lateMinutes: number
+  lateReason: string
+  lateReasonAt: string | null
+  lateReasonStatus: 'pending' | 'approved' | 'rejected'
+  lateReasonReviewedAt: string | null
+  lateReasonReviewNote: string | null
 }
 
 export interface HolidayRef {
@@ -246,6 +277,11 @@ export interface HolidayInput {
   isOptional: boolean
 }
 
+export interface HolidayCountry {
+  countryCode: string
+  name: string
+}
+
 export type HrSettingsPatch = Partial<HrSettings>
 
 /** Turns a failed blob download into the server's message instead of "Something went wrong". */
@@ -265,9 +301,22 @@ export const attendanceApi = {
   access: () => http.get<{ hr: boolean; reviewer: boolean }>('/hr/access').then((r) => r.data),
 
   today: () => http.get<TodayState>('/attendance/today').then((r) => r.data),
-  punchIn: (workMode: WorkMode) =>
-    http.post<{ record: AttendanceRecord }>('/attendance/punch-in', { workMode }).then((r) => r.data.record),
-  punchOut: () => http.post<{ record: AttendanceRecord }>('/attendance/punch-out').then((r) => r.data.record),
+  punchIn: (workMode: WorkMode, location?: PunchLocation) =>
+    http.post<{ record: AttendanceRecord }>('/attendance/punch-in', { workMode, ...(location ? { location } : {}) }).then((r) => r.data.record),
+  punchOut: (location?: PunchLocation) =>
+    http.post<{ record: AttendanceRecord }>('/attendance/punch-out', location ? { location } : {}).then((r) => r.data.record),
+  submitLateReason: (reason: string, workDate?: string) =>
+    http.post<{ record: AttendanceRecord }>('/attendance/late-reason', { reason, ...(workDate ? { workDate } : {}) }).then((r) => r.data.record),
+  listLateRequests: (status?: 'pending' | 'approved' | 'rejected') =>
+    http.get<{ lateRequests: LateRequest[] }>('/attendance/late-requests', { params: { status } }).then((r) => r.data.lateRequests),
+  approveLateRequest: (id: string, note?: string) =>
+    http
+      .post<{ lateRequest: LateRequest }>(`/attendance/late-requests/${id}/approve`, note?.trim() ? { note: note.trim() } : {})
+      .then((r) => r.data.lateRequest),
+  rejectLateRequest: (id: string, note?: string) =>
+    http
+      .post<{ lateRequest: LateRequest }>(`/attendance/late-requests/${id}/reject`, note?.trim() ? { note: note.trim() } : {})
+      .then((r) => r.data.lateRequest),
   calendar: (month: string, userId?: string) =>
     http.get<CalendarMonth>('/attendance/calendar', { params: { month, userId } }).then((r) => r.data),
 
@@ -307,6 +356,18 @@ export const attendanceApi = {
   updateHoliday: (id: string, patch: Partial<HolidayInput>) =>
     http.patch<{ holiday: Holiday }>(`/attendance/holidays/${id}`, patch).then((r) => r.data.holiday),
   removeHoliday: (id: string) => http.delete(`/attendance/holidays/${id}`),
+  holidayCountries: () =>
+    http.get<{ countries: HolidayCountry[] }>('/attendance/holidays/countries').then((r) => r.data.countries),
+  onlineHolidays: (country: string, year: number) =>
+    http.get<{ holidays: HolidayInput[] }>('/attendance/holidays/online', { params: { country, year } }).then((r) => r.data.holidays),
+  parseHolidayFile: (file: File, year: number) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('year', String(year))
+    return http.post<{ holidays: HolidayInput[] }>('/attendance/holidays/parse', form).then((r) => r.data.holidays)
+  },
+  importHolidays: (holidays: HolidayInput[]) =>
+    http.post<{ added: number; skipped: number }>('/attendance/holidays/import', { holidays }).then((r) => r.data),
 
   listPeriods: (year: number) =>
     http.get<{ periods: PayrollPeriod[] }>('/attendance/periods', { params: { year } }).then((r) => r.data.periods),
@@ -316,6 +377,8 @@ export const attendanceApi = {
     http.post(`/attendance/periods/${year}/${month}/reopen`).then((r) => r.data),
   payrollSummary: (month: string) =>
     http.get<{ summary: PayrollSummary }>('/attendance/payroll-summary', { params: { month } }).then((r) => r.data.summary),
+  payrollExport: (month: string, format: 'csv' | 'xlsx' | 'doc' | 'json') =>
+    http.get<Blob>('/attendance/payroll-summary', { params: { month, format }, responseType: 'blob' }).then((r) => r.data),
   /** The CSV needs the sign-in header, so it is fetched as a blob and saved from an object URL (a plain link cannot). */
   payrollCsv: (month: string) =>
     http

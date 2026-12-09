@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { validate } from '../../shared/middleware/validate.js';
 import { requireFeature } from '../plans/plan.service.js';
 import * as controller from './attendance.controller.js';
@@ -7,12 +8,17 @@ import {
   createHolidayBody,
   dailyQuery,
   idParams,
+  importHolidaysBody,
+  listLateRequestsQuery,
   listRegularizationsQuery,
+  onlineHolidaysQuery,
   payrollQuery,
   periodParams,
   punchInBody,
+  punchOutBody,
   recordParams,
   rejectBody,
+  lateReasonBody,
   requestRegularizationBody,
   saveRecordBody,
   settingsBody,
@@ -23,6 +29,7 @@ import { requireHr } from './hr-access.js';
 
 const router = Router();
 const feature = requireFeature('attendance');
+const holidayUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // What the signed-in person may do here (also used by Timesheets, so it is not plan-gated).
 router.get('/hr/access', controller.access);
@@ -31,6 +38,10 @@ router.get('/hr/access', controller.access);
 router.get('/attendance/settings', controller.getSettings);
 router.put('/attendance/settings', requireHr, validate({ body: settingsBody }), controller.updateSettings);
 router.get('/attendance/holidays', validate({ query: yearQuery }), controller.listHolidays);
+router.get('/attendance/holidays/countries', requireHr, controller.holidayCountries);
+router.get('/attendance/holidays/online', requireHr, validate({ query: onlineHolidaysQuery }), controller.onlineHolidays);
+router.post('/attendance/holidays/parse', requireHr, holidayUpload.single('file'), controller.parseHolidayUpload);
+router.post('/attendance/holidays/import', requireHr, validate({ body: importHolidaysBody }), controller.importHolidays);
 router.post('/attendance/holidays', requireHr, validate({ body: createHolidayBody }), controller.createHoliday);
 router.patch('/attendance/holidays/:id', requireHr, validate({ params: idParams, body: updateHolidayBody }), controller.updateHoliday);
 router.delete('/attendance/holidays/:id', requireHr, validate({ params: idParams }), controller.removeHoliday);
@@ -38,12 +49,16 @@ router.delete('/attendance/holidays/:id', requireHr, validate({ params: idParams
 // Everyone: punch and view your own month.
 router.get('/attendance/today', feature, controller.today);
 router.post('/attendance/punch-in', feature, validate({ body: punchInBody }), controller.punchIn);
-router.post('/attendance/punch-out', feature, controller.punchOut);
+router.post('/attendance/punch-out', feature, validate({ body: punchOutBody }), controller.punchOut);
 router.get('/attendance/calendar', feature, validate({ query: calendarQuery }), controller.calendar);
 
 // Corrections: ask, then a lead / department head / HR decides.
 router.get('/attendance/regularizations', feature, validate({ query: listRegularizationsQuery }), controller.listRegularizations);
 router.post('/attendance/regularizations', feature, validate({ body: requestRegularizationBody }), controller.requestRegularization);
+router.post('/attendance/late-reason', feature, validate({ body: lateReasonBody }), controller.submitLateReason);
+router.get('/attendance/late-requests', feature, requireHr, validate({ query: listLateRequestsQuery }), controller.listLateRequests);
+router.post('/attendance/late-requests/:id/approve', feature, requireHr, validate({ params: idParams, body: rejectBody }), controller.approveLateRequest);
+router.post('/attendance/late-requests/:id/reject', feature, requireHr, validate({ params: idParams, body: rejectBody }), controller.rejectLateRequest);
 router.post('/attendance/regularizations/:id/cancel', feature, validate({ params: idParams }), controller.cancelRegularization);
 router.post('/attendance/regularizations/:id/approve', feature, validate({ params: idParams }), controller.approveRegularization);
 router.post('/attendance/regularizations/:id/reject', feature, validate({ params: idParams, body: rejectBody }), controller.rejectRegularization);

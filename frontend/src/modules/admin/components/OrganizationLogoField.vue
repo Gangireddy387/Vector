@@ -79,31 +79,36 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:gap-4">
+  <div
+    class="flex flex-col gap-4 rounded-xl border border-dashed p-4 transition-colors sm:flex-row sm:items-center"
+    :class="isDragging ? 'border-primary bg-primary/[0.04]' : 'border-border/70 bg-muted/20'"
+    @dragover.prevent="isDragging = true"
+    @dragleave="isDragging = false"
+    @drop.prevent="onDrop"
+  >
     <button
       type="button"
-      class="group relative flex h-20 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40 outline-none focus-visible:ring-4 focus-visible:ring-ring/30 sm:w-auto"
+      class="group relative flex h-24 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-background/80 shadow-xs outline-none transition hover:border-primary/40 focus-visible:ring-4 focus-visible:ring-ring/30 sm:w-auto"
       :class="[
-        isDragging && 'ring-4 ring-primary/40',
-        logo && (traits.transparent ? 'border-solid bg-transparent' : 'border-solid bg-white'),
-        logo && logoIsWide ? 'sm:w-60' : 'sm:w-20',
+        logo && (traits.transparent ? 'border-border/70 bg-transparent' : 'border-border/70 bg-white'),
+        logo && logoIsWide ? 'sm:w-56' : 'sm:w-24',
       ]"
       :aria-label="logo ? 'Change organization logo' : 'Upload organization logo'"
       :disabled="isUploading"
       @click="fileInput?.click()"
-      @dragover.prevent="isDragging = true"
-      @dragleave="isDragging = false"
-      @drop.prevent="onDrop"
     >
       <img
         v-if="logo"
         :src="logo"
         :alt="`${workspace.settings.name} logo`"
-        class="size-full object-contain p-1.5"
+        class="size-full object-contain p-2"
         :class="traits.transparent && traits.darkInk && 'dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.9)] dark:drop-shadow-[0_0_6px_rgb(255_255_255/0.25)]'"
         @load="measure"
       />
-      <ImagePlus v-else class="size-7 text-muted-foreground" />
+      <div v-else class="flex flex-col items-center gap-1 text-muted-foreground">
+        <ImagePlus class="size-6" />
+        <span class="text-[10px] font-medium">Drop logo</span>
+      </div>
       <span
         class="absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity"
         :class="isUploading || isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'"
@@ -115,27 +120,23 @@ function onDrop(event: DragEvent) {
 
     <div class="min-w-0 flex-1 space-y-2.5">
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button type="button" size="sm" variant="outline" class="max-sm:w-full" :loading="isUploading" @click="fileInput?.click()">
-          <Upload /> {{ logo ? 'Change logo' : 'Upload logo' }}
+        <Button type="button" size="sm" variant="outline" class="rounded-xl max-sm:w-full" :loading="isUploading" @click="fileInput?.click()">
+          <Upload class="size-3.5" /> {{ logo ? 'Change logo' : 'Upload logo' }}
         </Button>
         <Button
           v-if="logo"
           type="button"
           size="sm"
           variant="ghost"
-          class="text-destructive hover:text-destructive max-sm:w-full"
+          class="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:w-full"
           :loading="isRemoving"
           @click="remove"
         >
-          <Trash2 /> Remove
+          <Trash2 class="size-3.5" /> Remove
         </Button>
       </div>
       <p class="text-xs leading-relaxed text-muted-foreground">
-        <span class="sm:hidden">PNG, JPEG, WebP or GIF. Adjust crop before saving.</span>
-        <span class="max-sm:hidden">
-          PNG, JPEG, WebP or GIF: a square icon, or a wide logo with your name in it. You can position, zoom and rotate it before saving, or drop an image on
-          the box.
-        </span>
+        PNG, JPEG, WebP or GIF — square icon or wide wordmark. Drag &amp; drop anywhere in this box, then crop and zoom before saving.
       </p>
     </div>
 

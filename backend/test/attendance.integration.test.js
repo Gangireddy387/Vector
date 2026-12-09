@@ -78,9 +78,9 @@ const asOutsider = (method, url, body) => call(method, url, body, outsider.token
 
 describe('who can do what', () => {
   it('gives admins HR tools, leads review access, and everyone else neither', async () => {
-    assert.deepEqual((await asOwner('GET', '/hr/access')).body, { hr: true, reviewer: true });
-    assert.deepEqual((await asLead('GET', '/hr/access')).body, { hr: false, reviewer: true });
-    assert.deepEqual((await asWorker('GET', '/hr/access')).body, { hr: false, reviewer: false });
+    assert.deepEqual((await asOwner('GET', '/hr/access')).body, { hr: true, admin: true, reviewer: true });
+    assert.deepEqual((await asLead('GET', '/hr/access')).body, { hr: false, admin: false, reviewer: true });
+    assert.deepEqual((await asWorker('GET', '/hr/access')).body, { hr: false, admin: false, reviewer: false });
   });
 
   it('keeps HR actions away from members', async () => {

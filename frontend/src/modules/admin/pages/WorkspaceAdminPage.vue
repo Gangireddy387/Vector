@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Gem, History, KeyRound, MessageCircle, Plug, Settings2, Users } from 'lucide-vue-next'
+import { Clock, Gem, History, KeyRound, MessageCircle, Plug, Settings2, Users } from 'lucide-vue-next'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageFrame from '@/components/common/PageFrame.vue'
@@ -11,6 +11,7 @@ import { useWorkspaceStore } from '@/stores/workspace.store'
 import type { OrgPermission } from '@/types/models'
 import WorkspaceAuditSettings from '../components/WorkspaceAuditSettings.vue'
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue'
+import WorkspaceHrOverview from '../components/WorkspaceHrOverview.vue'
 import WorkspaceIntegrationsSettings from '../components/WorkspaceIntegrationsSettings.vue'
 import WorkspaceMembersSettings from '../components/WorkspaceMembersSettings.vue'
 import WorkspacePlanSettings from '../components/WorkspacePlanSettings.vue'
@@ -35,6 +36,7 @@ const ALL_SECTIONS: AdminTab[] = [
   { value: 'integrations', label: 'Integrations', icon: Plug, permission: 'workspace.manage' },
   { value: 'people', label: 'People', icon: Users, permission: 'workspace.people' },
   { value: 'roles', label: 'Roles', icon: KeyRound, permission: ['workspace.roles', 'workspace.people'] },
+  { value: 'hr', label: 'Attendance & HR', icon: Clock, permission: 'workspace.hr' },
   { value: 'plan', label: 'Plan', icon: Gem, permission: 'workspace.billing' },
   { value: 'activity', label: 'Activity', icon: History, permission: 'workspace.audit' },
   { value: 'support', label: 'Vector support', icon: MessageCircle, permission: 'workspace.support' },
@@ -86,6 +88,7 @@ watch(
       <template #integrations><WorkspaceIntegrationsSettings /></template>
       <template #people><WorkspaceMembersSettings /></template>
       <template #roles><WorkspaceRolesSettings /></template>
+      <template #hr><WorkspaceHrOverview /></template>
       <template #plan><WorkspacePlanSettings /></template>
       <template #activity><WorkspaceAuditSettings /></template>
       <template #support><WorkspaceSupportSettings /></template>

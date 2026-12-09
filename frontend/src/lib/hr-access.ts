@@ -5,6 +5,8 @@ import { http } from '@/lib/http'
 export interface HrAccess {
   /** Organization admin, or a custom role with the `workspace.hr` permission: sees everyone, closes months, exports payroll. */
   hr: boolean
+  /** Organization admin only: sees sensitive punch IP and GPS coordinates. */
+  admin?: boolean
   /** HR, or someone who leads a team / heads a department: reviews requests and timesheets of the people who report to them. */
   reviewer: boolean
 }
@@ -22,7 +24,7 @@ async function load(force = false) {
       loaded.value = true
     })
     .catch(() => {
-      access.value = { hr: false, reviewer: false }
+      access.value = { hr: false, admin: false, reviewer: false }
     })
     .finally(() => {
       pending = null

@@ -20,7 +20,7 @@ import {
   resolveHrSettings,
   summarizeDays,
 } from './attendance-rules.js';
-import { activeMembers, inScope, reviewScope } from './hr-access.js';
+import { activeMembers, inScope, isOrgAdmin, reviewScope } from './hr-access.js';
 
 /** A check-in older than this without a check-out is a forgotten punch, not a day still in progress. */
 const OPEN_PUNCH_HOURS = 20;
@@ -47,7 +47,7 @@ export async function assertMonthOpen(organizationId, dateOnly) {
   }
 }
 
-export const serializeRecord = (record) =>
+export const serializeRecord = (record, { includeTelemetry = false } = {}) =>
   record
     ? {
         id: record.id,
@@ -62,6 +62,25 @@ export const serializeRecord = (record) =>
         source: record.source,
         workMode: record.workMode,
         note: record.note,
+        lateReason: record.lateReason ?? null,
+        lateReasonAt: record.lateReasonAt ?? null,
+        lateReasonStatus: record.lateReasonStatus ?? null,
+        lateReasonReviewedAt: record.lateReasonReviewedAt ?? null,
+        lateReasonReviewNote: record.lateReasonReviewNote ?? null,
+        ...(includeTelemetry
+          ? {
+              checkInIp: record.checkInIp ?? null,
+              checkOutIp: record.checkOutIp ?? null,
+              checkInLocation:
+                record.checkInLat != null && record.checkInLng != null
+                  ? { lat: record.checkInLat, lng: record.checkInLng, accuracy: record.checkInAccuracy ?? null }
+                  : null,
+              checkOutLocation:
+                record.checkOutLat != null && record.checkOutLng != null
+                  ? { lat: record.checkOutLat, lng: record.checkOutLng, accuracy: record.checkOutAccuracy ?? null }
+                  : null,
+            }
+          : {}),
       }
     : null;
 
@@ -106,7 +125,7 @@ export async function getToday({ user, organizationId }, now = new Date()) {
   };
 }
 
-export async function punchIn({ user, organizationId }, { workMode = 'office' } = {}, now = new Date()) {
+export async function punchIn({ user, organizationId }, { workMode = 'office', location, ip = null } = {}, now = new Date()) {
   const settings = await loadSettings(organizationId);
   const today = localDateTime(zoneOf(user), now).date;
   await assertMonthOpen(organizationId, today);
@@ -126,17 +145,29 @@ export async function punchIn({ user, organizationId }, { workMode = 'office' } 
     source: 'web',
     workMode,
     updatedById: user.id,
+    checkInIp: ip ? String(ip).slice(0, 64) : null,
+    checkInLat: location?.lat ?? null,
+    checkInLng: location?.lng ?? null,
+    checkInAccuracy: location?.accuracy != null ? Math.round(location.accuracy) : null,
   });
   return serializeRecord(record);
 }
 
-export async function punchOut({ user, organizationId }, now = new Date()) {
+export async function punchOut({ user, organizationId }, { location, ip = null } = {}, now = new Date()) {
   const record = await openRecordFor(user.id, now);
   if (!record) throw ApiError.conflict('Check in first.');
   await assertMonthOpen(organizationId, record.workDate);
   const settings = await loadSettings(organizationId);
   const outcome = evaluateDay({ checkInAt: record.checkInAt, checkOutAt: now, workDate: record.workDate, settings, timeZone: zoneOf(user) });
-  await record.update({ checkOutAt: now, ...outcome, updatedById: user.id });
+  await record.update({
+    checkOutAt: now,
+    ...outcome,
+    updatedById: user.id,
+    checkOutIp: ip ? String(ip).slice(0, 64) : null,
+    checkOutLat: location?.lat ?? null,
+    checkOutLng: location?.lng ?? null,
+    checkOutAccuracy: location?.accuracy != null ? Math.round(location.accuracy) : null,
+  });
   return serializeRecord(record);
 }
 
@@ -191,7 +222,7 @@ export async function getCalendar(req, { month, userId }) {
     userId: target.user.id,
     /** The person's own time zone: their punch times and HR edits are in this zone. */
     timeZone: zoneOf(target.user),
-    days: result.days.map((day) => ({ ...day, record: serializeRecord(day.record) })),
+    days: result.days.map((day) => ({ ...day, record: serializeRecord(day.record, { includeTelemetry: isOrgAdmin(req) }) })),
     settings: settingsView(settings),
   };
 }
@@ -225,7 +256,7 @@ export async function getDaily(req, { date, search }) {
       user: { id: user.id, name: user.name, email: user.email, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl, title: user.title },
       timeZone: zoneOf(user),
       status,
-      record: serializeRecord(record),
+      record: serializeRecord(record, { includeTelemetry: isOrgAdmin(req) }),
       pendingRegularization: pendingUsers.has(user.id),
     };
   });

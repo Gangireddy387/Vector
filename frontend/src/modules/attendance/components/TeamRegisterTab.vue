@@ -166,6 +166,27 @@ const editable = (row: DailyRow) => props.canEdit && canEditDay({ date: date.val
               <div><dt class="text-muted-foreground">Out</dt><dd class="tabular-nums">{{ clock(row.record?.checkOutAt, row) }}</dd></div>
               <div><dt class="text-muted-foreground">Worked</dt><dd class="tabular-nums">{{ worked(row) }}</dd></div>
             </dl>
+            <div v-if="row.record?.checkInIp || row.record?.checkInLocation" class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <span v-if="row.record?.checkInIp" class="rounded bg-muted px-1.5 py-0.5 font-mono">IP: {{ row.record.checkInIp }}</span>
+              <a
+                v-if="row.record?.checkInLocation"
+                :href="`https://www.google.com/maps?q=${row.record.checkInLocation.lat},${row.record.checkInLocation.lng}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary hover:underline"
+              >
+                In GPS ({{ row.record.checkInLocation.lat.toFixed(4) }}, {{ row.record.checkInLocation.lng.toFixed(4) }})
+              </a>
+              <a
+                v-if="row.record?.checkOutLocation"
+                :href="`https://www.google.com/maps?q=${row.record.checkOutLocation.lat},${row.record.checkOutLocation.lng}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary hover:underline"
+              >
+                Out GPS
+              </a>
+            </div>
             <div v-if="late(row) !== '-' || row.pendingRegularization || editable(row)" class="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge v-if="late(row) !== '-'" variant="warning" class="rounded-full">Late {{ late(row) }}</Badge>
               <Badge v-if="zoneHint(row) && row.record?.checkInAt" variant="outline" class="rounded-full">Times in {{ zoneHint(row) }}</Badge>
@@ -206,6 +227,19 @@ const editable = (row: DailyRow) => props.canEdit && canEditDay({ date: date.val
               <td class="px-3 py-2 whitespace-nowrap tabular-nums">{{ late(row) }}</td>
               <td class="px-3 py-2">
                 <div class="flex flex-wrap items-center justify-end gap-2">
+                  <span v-if="row.record?.checkInIp" class="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground" title="Punch-in IP (Org Admin only)">
+                    {{ row.record.checkInIp }}
+                  </span>
+                  <a
+                    v-if="row.record?.checkInLocation"
+                    :href="`https://www.google.com/maps?q=${row.record.checkInLocation.lat},${row.record.checkInLocation.lng}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary hover:underline"
+                    title="Punch-in GPS (Org Admin only)"
+                  >
+                    GPS
+                  </a>
                   <Badge v-if="zoneHint(row) && row.record?.checkInAt" variant="outline" class="rounded-full">Times in {{ zoneHint(row) }}</Badge>
                   <Badge v-if="row.pendingRegularization" variant="soft" class="rounded-full">Request pending</Badge>
                   <Button v-if="editable(row)" variant="outline" size="xs" @click.stop="openEdit(row)"><Pencil /> Edit day</Button>

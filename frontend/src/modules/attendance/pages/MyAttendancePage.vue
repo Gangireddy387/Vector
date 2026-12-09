@@ -111,10 +111,43 @@ watch(month, (_value, previous) => {
   if (previous) void loadCalendar()
 })
 
+/** Best-effort browser GPS capture for punch-in/out; never blocks punching if denied or unavailable. */
+function captureLocation(): Promise<{ lat: number; lng: number; accuracy?: number } | undefined> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(undefined)
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+          accuracy: Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : undefined,
+        }),
+      () => resolve(undefined),
+      { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 },
+    )
+  })
+}
+
+/** Saves the reason for being late, then refreshes today so the prompt goes away. */
+const savingReason = ref(false)
+async function submitLateReason(reason: string) {
+  savingReason.value = true
+  try {
+    await attendanceApi.submitLateReason(reason)
+    toast.success('Thanks. Your lead and HR have been told why.')
+    await loadToday()
+  } catch (error) {
+    toast.error(getErrorMessage(error))
+  } finally {
+    savingReason.value = false
+  }
+}
+
 async function punchIn(workMode: WorkMode) {
   punching.value = true
   try {
-    await attendanceApi.punchIn(workMode)
+    const location = await captureLocation()
+    await attendanceApi.punchIn(workMode, location)
     toast.success('Checked in')
     await Promise.all([loadToday(), loadCalendar()])
   } catch (error) {
@@ -128,7 +161,8 @@ async function punchIn(workMode: WorkMode) {
 async function punchOut() {
   punching.value = true
   try {
-    await attendanceApi.punchOut()
+    const location = await captureLocation()
+    await attendanceApi.punchOut(location)
     toast.success('Checked out')
     await Promise.all([loadToday(), loadCalendar()])
   } catch (error) {
@@ -195,7 +229,15 @@ const pendingCount = computed(() => requests.value.filter((item) => item.status 
     <EmptyState v-else-if="!today" :icon="CalendarClock" title="Attendance did not load" :description="todayError ?? undefined">
       <Button @click="refreshAll">Try again</Button>
     </EmptyState>
-    <PunchCard v-else :today="today" :busy="punching" @punch-in="punchIn" @punch-out="punchOut" />
+    <PunchCard
+      v-else
+      :today="today"
+      :busy="punching"
+      :saving-reason="savingReason"
+      @punch-in="punchIn"
+      @punch-out="punchOut"
+      @late-reason="submitLateReason"
+    />
 
     <section v-if="today" class="space-y-3" aria-labelledby="month-heading">
       <div class="flex flex-wrap items-center justify-between gap-2">

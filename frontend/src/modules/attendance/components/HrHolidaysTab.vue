@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { format, parseISO } from 'date-fns'
-import { CalendarHeart, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { CalendarHeart, ChevronLeft, ChevronRight, Globe, Pencil, Plus, Trash2, Upload } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -15,7 +15,9 @@ import { Switch } from '@/components/ui/switch'
 import { useConfirm } from '@/composables/useConfirm'
 import { getErrorMessage } from '@/lib/http'
 import { type Holiday, attendanceApi } from '../attendance.api'
+import { holidayVisualFor } from '../holiday-icons'
 import { SHEET_DIALOG, SHEET_FOOTER_ROW, isConflict } from '../utils'
+import HolidayImportDialog from './HolidayImportDialog.vue'
 
 const confirm = useConfirm()
 
@@ -26,6 +28,8 @@ const error = ref<string | null>(null)
 let request = 0
 
 const formOpen = ref(false)
+const importOpen = ref(false)
+const importMode = ref<'online' | 'file'>('online')
 const editing = ref<Holiday | null>(null)
 const form = ref({ date: '', name: '', isOptional: false })
 const saving = ref(false)
@@ -58,6 +62,11 @@ function openAdd() {
   editing.value = null
   form.value = { date: '', name: '', isOptional: false }
   formOpen.value = true
+}
+
+function openImport(mode: 'online' | 'file') {
+  importMode.value = mode
+  importOpen.value = true
 }
 
 function openEdit(holiday: Holiday) {
@@ -110,13 +119,20 @@ async function remove(holiday: Holiday) {
 
 <template>
   <div class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5">
-        <Button variant="outline" size="icon-sm" class="pointer-coarse:size-10" aria-label="Previous year" :disabled="loading" @click="year -= 1"><ChevronLeft /></Button>
-        <span class="min-w-16 text-center text-sm font-semibold tabular-nums" aria-live="polite">{{ year }}</span>
-        <Button variant="outline" size="icon-sm" class="pointer-coarse:size-10" aria-label="Next year" :disabled="loading" @click="year += 1"><ChevronRight /></Button>
+    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div class="flex items-center justify-between gap-1.5 sm:justify-start">
+        <div class="flex items-center gap-1.5">
+          <Button variant="outline" size="icon-sm" class="pointer-coarse:size-10" aria-label="Previous year" :disabled="loading" @click="year -= 1"><ChevronLeft /></Button>
+          <span class="min-w-16 text-center text-sm font-semibold tabular-nums" aria-live="polite">{{ year }}</span>
+          <Button variant="outline" size="icon-sm" class="pointer-coarse:size-10" aria-label="Next year" :disabled="loading" @click="year += 1"><ChevronRight /></Button>
+        </div>
+        <Button size="sm" class="pointer-coarse:h-10 sm:hidden" @click="openAdd"><Plus /> Add</Button>
       </div>
-      <Button size="sm" class="pointer-coarse:h-10" @click="openAdd"><Plus /> Add holiday</Button>
+      <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+        <Button variant="outline" size="sm" class="pointer-coarse:h-10" @click="openImport('online')"><Globe /> From country</Button>
+        <Button variant="outline" size="sm" class="pointer-coarse:h-10" @click="openImport('file')"><Upload /> Upload file</Button>
+        <Button size="sm" class="hidden pointer-coarse:h-10 sm:inline-flex" @click="openAdd"><Plus /> Add holiday</Button>
+      </div>
     </div>
     <p class="text-xs text-muted-foreground">Company holidays are not working days. Optional holidays are still working days.</p>
 
@@ -125,24 +141,45 @@ async function remove(holiday: Holiday) {
       <Button @click="load">Try again</Button>
     </EmptyState>
     <EmptyState v-else-if="!holidays.length" :icon="CalendarHeart" :title="`No holidays in ${year}`" description="Add the days your company is closed so nobody is marked absent.">
-      <Button @click="openAdd"><Plus /> Add holiday</Button>
+      <div class="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" @click="openImport('online')"><Globe /> Import by country</Button>
+        <Button variant="outline" @click="openImport('file')"><Upload /> Upload file</Button>
+        <Button @click="openAdd"><Plus /> Add holiday</Button>
+      </div>
     </EmptyState>
     <ul v-else class="space-y-2" :class="loading && 'opacity-60'">
-      <li v-for="holiday in holidays" :key="holiday.id" class="flex items-center gap-x-3 rounded-xl border bg-card p-3 shadow-soft">
-        <div class="w-14 shrink-0 text-center sm:w-20">
-          <p class="text-lg leading-none font-semibold tabular-nums">{{ holiday.date.slice(8, 10) }}</p>
-          <p class="mt-0.5 text-[11px] text-muted-foreground uppercase">{{ format(parseISO(holiday.date), 'MMM') }}</p>
+      <li
+        v-for="holiday in holidays"
+        :key="holiday.id"
+        class="flex flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-soft sm:flex-row sm:items-center sm:gap-3"
+      >
+        <div class="flex min-w-0 flex-1 items-center gap-3">
+          <div class="w-11 shrink-0 text-center sm:w-14">
+            <p class="text-base leading-none font-semibold tabular-nums sm:text-lg">{{ holiday.date.slice(8, 10) }}</p>
+            <p class="mt-0.5 text-[11px] text-muted-foreground uppercase">{{ format(parseISO(holiday.date), 'MMM') }}</p>
+          </div>
+          <div
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+            :class="holidayVisualFor(holiday.name).tone"
+            aria-hidden="true"
+          >
+            <component :is="holidayVisualFor(holiday.name).icon" class="size-4" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-snug font-medium">
+              <span class="min-w-0 break-words">{{ holiday.name }}</span>
+              <Badge v-if="holiday.isOptional" variant="secondary" class="rounded-full">Optional</Badge>
+            </p>
+            <p class="mt-0.5 text-xs text-muted-foreground">{{ weekday(holiday.date) }}</p>
+          </div>
         </div>
-        <div class="min-w-0 flex-1">
-          <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
-            <span class="min-w-0 break-words">{{ holiday.name }}</span>
-            <Badge v-if="holiday.isOptional" variant="secondary" class="rounded-full">Optional</Badge>
-          </p>
-          <p class="text-xs text-muted-foreground">{{ weekday(holiday.date) }}</p>
-        </div>
-        <div class="flex shrink-0 gap-1.5">
-          <Button variant="outline" size="icon-sm" class="pointer-coarse:size-10" :aria-label="`Edit ${holiday.name}`" @click="openEdit(holiday)"><Pencil /></Button>
-          <Button variant="outline" size="icon-sm" class="text-destructive pointer-coarse:size-10" :aria-label="`Delete ${holiday.name}`" :loading="removingId === holiday.id" @click="remove(holiday)"><Trash2 /></Button>
+        <div class="flex shrink-0 items-center justify-end gap-1.5 border-t border-border/50 pt-2 sm:border-t-0 sm:pt-0">
+          <Button variant="outline" size="sm" class="h-8 gap-1.5 px-2.5 text-xs pointer-coarse:h-9 sm:size-8 sm:px-0" :aria-label="`Edit ${holiday.name}`" @click="openEdit(holiday)">
+            <Pencil class="size-3.5" /><span class="sm:hidden">Edit</span>
+          </Button>
+          <Button variant="outline" size="sm" class="h-8 gap-1.5 px-2.5 text-xs text-destructive pointer-coarse:h-9 sm:size-8 sm:px-0" :aria-label="`Delete ${holiday.name}`" :loading="removingId === holiday.id" @click="remove(holiday)">
+            <Trash2 class="size-3.5" /><span class="sm:hidden">Delete</span>
+          </Button>
         </div>
       </li>
     </ul>
@@ -172,5 +209,13 @@ async function remove(holiday: Holiday) {
         </form>
       </DialogContent>
     </Dialog>
+
+    <HolidayImportDialog
+      v-model:open="importOpen"
+      :mode="importMode"
+      :year="year"
+      :existing-dates="holidays.map((h) => h.date)"
+      @imported="load"
+    />
   </div>
 </template>

@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import * as XLSX from 'xlsx';
 import { AttendancePeriod, AttendanceRecord, AttendanceRegularization, Timesheet, User } from '../../database/models.js';
 import { ApiError } from '../../shared/errors/api-error.js';
 import { addDaysToDate, localDateTime } from '../../shared/utils/timezone.js';
@@ -192,6 +193,67 @@ export function payrollCsv(summary) {
   const lines = [CSV_COLUMNS.map(([title]) => csvCell(title)).join(',')];
   for (const row of summary.rows) lines.push(CSV_COLUMNS.map(([, read]) => csvCell(read(row))).join(','));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
+/** The payroll summary as an Excel (.xlsx) workbook buffer. */
+export function payrollXlsx(summary) {
+  const header = CSV_COLUMNS.map(([title]) => title);
+  const body = summary.rows.map((row) => CSV_COLUMNS.map(([, read]) => read(row)));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+  XLSX.utils.book_append_sheet(wb, ws, `Payroll ${summary.month}`);
+  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
+const escHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** The payroll summary as a Word-compatible (.doc) HTML document. */
+export function payrollDoc(summary, organizationName = 'Organization') {
+  const cols = [
+    ['Employee', (r) => `${r.user.name} (${r.user.email})`],
+    ['Present', (r) => r.present],
+    ['Half day', (r) => r.halfDay],
+    ['Absent', (r) => r.absent],
+    ['Leave', (r) => r.leave],
+    ['Worked hrs', (r) => r.workedHours],
+    ['OT hrs', (r) => r.overtimeHours],
+    ['Timesheet hrs', (r) => r.timesheetApprovedHours],
+    ['LOP days', (r) => r.lopDays],
+    ['Payable days', (r) => r.payableDays],
+  ];
+  const thead = cols.map(([label]) => `<th>${escHtml(label)}</th>`).join('');
+  const tbody = summary.rows
+    .map((row) => `<tr>${cols.map(([, read]) => `<td>${escHtml(read(row))}</td>`).join('')}</tr>`)
+    .join('');
+
+  return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Payroll Attendance Summary — ${escHtml(summary.month)}</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #111827; margin: 24px; }
+  h1 { font-size: 16pt; margin: 0 0 4px; }
+  p.meta { color: #4b5563; margin: 0 0 16px; font-size: 10pt; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+  th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; }
+  th { background: #f3f4f6; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Payroll Attendance &amp; Timesheet Summary — ${escHtml(summary.month)}</h1>
+  <p class="meta">${escHtml(organizationName)} &middot; Employees: ${summary.totals.employees} &middot; Total LOP days: ${summary.totals.lopDays} &middot; Overtime hours: ${summary.totals.overtimeHours} &middot; Status: ${summary.closed ? 'Closed' : 'Open'}</p>
+  <table>
+    <thead><tr>${thead}</tr></thead>
+    <tbody>${tbody}</tbody>
+  </table>
+</body>
+</html>`;
 }
 
 /** The 12 months of a year with whether each is closed, over, and what is still blocking it. */

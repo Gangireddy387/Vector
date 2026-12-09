@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircle2, ClipboardCheck, Clock, Inbox, ListChecks, ListTree } from 'lucide-vue-next'
+import { CalendarHeart, CheckCircle2, ClipboardCheck, Clock, Inbox, ListChecks, ListTree } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -77,6 +77,9 @@ watch(tab, (value) => {
   <PageFrame>
     <PageHeader title="Review timesheets" description="Approve submitted weeks, send them back for changes and see who has not submitted.">
       <template #actions>
+        <Button v-if="access?.hr" as-child variant="outline" class="pointer-coarse:h-10">
+          <RouterLink :to="{ name: 'attendance-hr', query: { tab: 'holidays' } }"><CalendarHeart /> Holidays &amp; rules</RouterLink>
+        </Button>
         <Button as-child variant="outline" class="pointer-coarse:h-10">
           <RouterLink :to="{ name: 'timesheets' }"><Clock /> My timesheet</RouterLink>
         </Button>
