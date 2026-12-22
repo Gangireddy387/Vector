@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 const props = defineProps<
   DialogContentProps & {
     class?: HTMLAttributes['class']
+    style?: HTMLAttributes['style']
     hideClose?: boolean
     /** Stacks above sheets and other dialogs that may already be open (confirmations). */
     onTop?: boolean
@@ -23,7 +24,7 @@ const props = defineProps<
 >()
 const emits = defineEmits<DialogContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class', 'hideClose', 'onTop')
+const delegatedProps = reactiveOmit(props, 'class', 'style', 'hideClose', 'onTop')
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 /** Dialogs only close via Esc, the close button or their own actions, never by a stray click outside (keeps typed input safe). */
@@ -48,6 +49,7 @@ const keepOpen = (event: Event) => event.preventDefault()
           props.class,
         )
       "
+      :style="props.style"
     >
       <slot />
       <DialogClose

@@ -106,7 +106,7 @@ const subtaskText = computed({
         :model-value="action.type"
         :options="actionOptions"
         size="sm"
-        class="min-w-0 flex-1 sm:max-w-64 sm:flex-none sm:w-64"
+        class="min-w-0 flex-1 sm:w-72 sm:flex-none"
         aria-label="Action"
         @update:model-value="(value) => value && setType(value as AutomationActionType)"
       />

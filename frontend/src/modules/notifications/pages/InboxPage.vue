@@ -218,7 +218,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
 </script>
 
 <template>
-  <!-- One adaptive shell: phone, tablet and desktop share the same folders + list language -->
+  <!-- One adaptive shell: phone, tablet and desktop share the same filters + notifications language -->
   <PageFrame mode="bare" gap="none" pad="none" class="flex h-full min-h-0 flex-1 flex-col bg-background">
     <Toolbar
       variant="wrap"
@@ -252,21 +252,21 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
     </Toolbar>
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
-      <!-- Desktop/tablet: vertical folders -->
+      <!-- Desktop/tablet: vertical filters -->
       <nav
         v-if="showFolderRail"
         class="flex w-40 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted/20 px-2 py-3 scrollbar-thin xl:w-[12.5rem]"
-        aria-label="Inbox folders"
+        aria-label="Inbox filters"
       >
         <div class="mb-1.5 flex items-center gap-1 px-1">
-          <p class="min-w-0 flex-1 px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Folders</p>
+          <p class="min-w-0 flex-1 px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Filters</p>
           <Button
             type="button"
             size="icon-sm"
             variant="ghost"
             class="size-7 shrink-0 text-muted-foreground"
-            title="Hide folders"
-            aria-label="Hide folders"
+            title="Hide filters"
+            aria-label="Hide filters"
             @click="folderOpen = false"
           >
             <PanelLeftClose class="size-3.5" />
@@ -308,12 +308,12 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
         class="min-h-0 flex-1"
       >
         <template #master>
-          <!-- Phone: same folders as chips so the model matches desktop (scroll row, not wrap) -->
+          <!-- Phone: same filters as chips so the model matches desktop (scroll row, not wrap) -->
           <div
             v-if="!isDesktop"
             class="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border/70 px-3 py-2 scrollbar-none"
             role="tablist"
-            aria-label="Inbox folders"
+            aria-label="Inbox filters"
           >
             <button
               v-for="folder in folders"
@@ -348,8 +348,8 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
               size="icon-sm"
               variant="ghost"
               class="size-7 shrink-0"
-              title="Show folders"
-              aria-label="Show folders"
+              title="Show filters"
+              aria-label="Show filters"
               @click="folderOpen = true"
             >
               <PanelLeft class="size-3.5" />
@@ -363,7 +363,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
               size="icon-sm"
               variant="ghost"
               class="size-7 shrink-0 text-muted-foreground"
-              title="Hide list"
+              title="Hide notifications"
               aria-label="Hide notification list"
               @click="listOpen = false"
             >
@@ -413,7 +413,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
               v-else-if="!entries.length"
               :icon="search ? Search : filter === 'unread' ? Inbox : BellOff"
               :title="search ? `Nothing matches “${search}”` : EMPTY[filter].title"
-              :description="search ? 'Try other words or another folder.' : EMPTY[filter].description"
+              :description="search ? 'Try other words or another filter.' : EMPTY[filter].description"
               class="px-4 py-14"
             >
               <div class="flex flex-wrap justify-center gap-2">
@@ -486,12 +486,12 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     variant="outline"
                     size="sm"
                     class="h-8 shrink-0 gap-1.5"
-                    title="Show folders"
-                    aria-label="Show folders"
+                    title="Show filters"
+                    aria-label="Show filters"
                     @click="folderOpen = true"
                   >
                     <PanelLeft class="size-3.5" />
-                    <span class="hidden sm:inline">Folders</span>
+                    <span class="hidden sm:inline">Filters</span>
                   </Button>
                   <Button
                     v-if="listCollapsed"
@@ -504,7 +504,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     @click="listOpen = true"
                   >
                     <LayoutList class="size-3.5" />
-                    <span class="hidden sm:inline">List</span>
+                    <span class="hidden sm:inline">Notifications</span>
                   </Button>
                 </template>
                 <span class="flex size-9 items-center justify-center rounded-lg" :class="kindOf('support_message').tone"><MessageCircle class="size-4" /></span>
@@ -543,12 +543,12 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                   variant="outline"
                   size="sm"
                   class="h-8 shrink-0 gap-1.5"
-                  title="Show folders"
-                  aria-label="Show folders"
+                  title="Show filters"
+                  aria-label="Show filters"
                   @click="folderOpen = true"
                 >
                   <PanelLeft class="size-3.5" />
-                  <span class="hidden sm:inline">Folders</span>
+                  <span class="hidden sm:inline">Filters</span>
                 </Button>
                 <Button
                   v-if="listCollapsed"
@@ -561,7 +561,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                   @click="listOpen = true"
                 >
                   <LayoutList class="size-3.5" />
-                  <span class="hidden sm:inline">List</span>
+                  <span class="hidden sm:inline">Notifications</span>
                 </Button>
                 <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">Reading with more space</span>
               </Toolbar>
@@ -578,12 +578,12 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     variant="outline"
                     size="sm"
                     class="h-8 shrink-0 gap-1.5"
-                    title="Show folders"
-                    aria-label="Show folders"
+                    title="Show filters"
+                    aria-label="Show filters"
                     @click="folderOpen = true"
                   >
                     <PanelLeft class="size-3.5" />
-                    <span class="hidden sm:inline">Folders</span>
+                    <span class="hidden sm:inline">Filters</span>
                   </Button>
                   <Button
                     v-if="listCollapsed"
@@ -596,7 +596,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     @click="listOpen = true"
                   >
                     <LayoutList class="size-3.5" />
-                    <span class="hidden sm:inline">List</span>
+                    <span class="hidden sm:inline">Notifications</span>
                   </Button>
                 </template>
                 <UserAvatar v-if="reading.latest.actor" :user="reading.latest.actor" size="md" class="size-7" />
@@ -622,12 +622,12 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     variant="outline"
                     size="sm"
                     class="h-8 shrink-0 gap-1.5"
-                    title="Show folders"
-                    aria-label="Show folders"
+                    title="Show filters"
+                    aria-label="Show filters"
                     @click="folderOpen = true"
                   >
                     <PanelLeft class="size-3.5" />
-                    <span class="hidden sm:inline">Folders</span>
+                    <span class="hidden sm:inline">Filters</span>
                   </Button>
                   <Button
                     v-if="listCollapsed"
@@ -640,7 +640,7 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
                     @click="listOpen = true"
                   >
                     <LayoutList class="size-3.5" />
-                    <span class="hidden sm:inline">List</span>
+                    <span class="hidden sm:inline">Notifications</span>
                   </Button>
                 </template>
                 <span v-if="!isWide" class="truncate text-sm font-semibold">Notification</span>

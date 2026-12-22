@@ -58,7 +58,7 @@ export const kindOf = (type: string) => KINDS[type] ?? FALLBACK
 
 export type InboxFilter = 'all' | 'unread' | 'assigned' | 'mentions' | 'updates' | 'reminders' | 'support'
 
-/** The Inbox folders (chips on phones); each covers a few notification types. */
+/** The Inbox filters (chips on phones); each covers a few notification types. */
 export const INBOX_FILTERS: Array<{ value: InboxFilter; label: string; icon: Component; types?: string[] }> = [
   { value: 'all', label: 'Inbox', icon: Inbox },
   { value: 'unread', label: 'Unread', icon: MailOpen },

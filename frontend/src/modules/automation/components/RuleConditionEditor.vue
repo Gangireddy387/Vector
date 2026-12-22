@@ -183,7 +183,7 @@ const multiValue = computed({
         aria-label="Value"
       />
       <DateField v-else-if="kind === 'date'" v-model="singleValue" class="w-full sm:w-40" />
-      <Input v-else v-model="singleValue" class="h-10 w-full sm:h-8 sm:max-w-48" placeholder="Value" aria-label="Value" />
+      <Input v-else v-model="singleValue" class="h-10 w-full sm:h-8" placeholder="Value" aria-label="Value" />
     </div>
 
     <Button variant="ghost" size="icon-lg" class="self-end sm:size-7 sm:self-center" aria-label="Remove condition" @click="$emit('remove')">
