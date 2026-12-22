@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { Op } from 'sequelize';
-import { isProduction } from '../../config/index.js';
+import { config, isProduction } from '../../config/index.js';
 import { User, UserSession } from '../../database/models.js';
 import { ApiError } from '../../shared/errors/api-error.js';
 import { disconnectUser } from '../../shared/realtime/socket.js';
-import { ipKind, lookupLocation, normalizeIp } from './geoip.service.js';
+import { ipKind, lookupLocation, normalizeIp, reverseGeocode } from './geoip.service.js';
 import { thisComputerIp } from './local-network.js';
 import { signAccessToken } from './token.js';
 import { describeDevice, parseUserAgent } from './user-agent.js';
@@ -46,11 +46,67 @@ async function enrichSession(row) {
     ...(publicIp ? { publicIp } : {}),
     city: location?.city ?? null,
     region: location?.region ?? null,
+    regionCode: location?.regionCode ?? null,
     country: location?.country ?? null,
     countryCode: location?.countryCode ?? null,
+    continent: location?.continent ?? null,
+    postal: location?.postal ?? null,
+    latitude: location?.latitude ?? null,
+    longitude: location?.longitude ?? null,
     timezone: location?.timezone ?? null,
     isp: location?.isp ?? null,
+    networkOrg: location?.networkOrg ?? null,
+    asn: location?.asn ?? null,
     geoCheckedAt: new Date(),
+  });
+}
+
+const DEVICE_STATUSES = new Set(['granted', 'denied', 'unavailable']);
+
+/** Saves the browser location sent with sign-in, then names the place when lookups are on. */
+async function saveDeviceLocation(row, input) {
+  if (!input || !DEVICE_STATUSES.has(input.status)) return row;
+  if (row.deviceLocationStatus) return row;
+  if (input.status !== 'granted') {
+    return row.update({ deviceLocationStatus: input.status, deviceLocatedAt: new Date() });
+  }
+  const latitude = Number(input.lat);
+  const longitude = Number(input.lng);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return row;
+  }
+  const accuracy = Number(input.accuracy);
+  await row.update({
+    deviceLocationStatus: 'granted',
+    deviceLatitude: latitude,
+    deviceLongitude: longitude,
+    deviceAccuracy: Number.isFinite(accuracy) ? Math.max(0, Math.min(100000, Math.round(accuracy))) : null,
+    deviceLocatedAt: new Date(),
+  });
+  return nameDevicePlace(row);
+}
+
+/** Looks up a street address for stored device coordinates. A failed lookup is retried the next time sessions are listed. */
+async function nameDevicePlace(row) {
+  if (row.deviceLocationStatus !== 'granted' || row.deviceLatitude == null || row.deviceLongitude == null || row.devicePlaceCheckedAt) {
+    return row;
+  }
+  const place = await reverseGeocode(row.deviceLatitude, row.deviceLongitude);
+  if (!place) {
+    // Lookups off: keep the coordinates unnamed and do not ask again. A failed lookup stays open for the next list.
+    if (!config.geoip.enabled) return row.update({ devicePlaceCheckedAt: new Date() });
+    return row;
+  }
+  return row.update({
+    devicePlace: place.place,
+    deviceStreet: place.street,
+    deviceLocality: place.locality,
+    deviceCity: place.city,
+    deviceRegion: place.region,
+    devicePostal: place.postal,
+    deviceCountry: place.country,
+    deviceCountryCode: place.countryCode,
+    devicePlaceCheckedAt: new Date(),
   });
 }
 
@@ -58,6 +114,17 @@ async function enrichSession(row) {
 function locationLabel(row) {
   const parts = [row.city, row.region, row.country].filter(Boolean);
   return parts.filter((part, index) => part !== parts[index - 1]).join(', ') || null;
+}
+
+function devicePlaceLabel(row) {
+  const parts = [row.deviceLocality || row.deviceStreet, row.deviceCity, row.deviceRegion].filter(Boolean);
+  const short = parts.filter((part, index) => part !== parts[index - 1]).join(', ');
+  return short || row.devicePlace || null;
+}
+
+function coordinates(latitude, longitude) {
+  if (latitude == null || longitude == null) return null;
+  return { latitude: Number(latitude), longitude: Number(longitude) };
 }
 
 /**
@@ -95,10 +162,34 @@ const toPublic = (row, currentId) => {
           label: locationLabel(row),
           city: row.city,
           region: row.region,
+          regionCode: row.regionCode,
           country: row.country,
           countryCode: row.countryCode,
+          continent: row.continent,
+          postal: row.postal,
+          latitude: row.latitude,
+          longitude: row.longitude,
           timezone: row.timezone,
           isp: row.isp,
+          networkOrg: row.networkOrg,
+          asn: row.asn,
+        }
+      : null,
+    deviceLocation: row.deviceLocationStatus
+      ? {
+          status: row.deviceLocationStatus,
+          label: devicePlaceLabel(row),
+          place: row.devicePlace,
+          street: row.deviceStreet,
+          locality: row.deviceLocality,
+          city: row.deviceCity,
+          region: row.deviceRegion,
+          postal: row.devicePostal,
+          country: row.deviceCountry,
+          countryCode: row.deviceCountryCode,
+          ...coordinates(row.deviceLatitude, row.deviceLongitude),
+          accuracy: row.deviceAccuracy,
+          capturedAt: row.deviceLocatedAt,
         }
       : null,
     method: row.method,
@@ -133,8 +224,13 @@ export async function startSession(user, meta = {}, { sessionId } = {}) {
       method: meta.method ?? null,
       expiresAt,
     });
-    // Where it signed in from is looked up in the background; signing in never waits for it.
-    void enrichSession(created).catch(() => undefined);
+    // Fill the session with where this sign-in happened before it is returned. A failed lookup does not block sign-in.
+    try {
+      if (meta.location) await saveDeviceLocation(created, meta.location);
+      await enrichSession(created);
+    } catch {
+      void enrichSession(created).catch(() => undefined);
+    }
     void UserSession.destroy({
       where: {
         userId: user.id,
@@ -178,7 +274,20 @@ export async function listSessions(user, { currentSessionId, meta = {} } = {}) {
   // Sessions that signed in before locations were recorded (or whose lookup failed) get theirs now.
   const unchecked = rows.filter((row) => !row.geoCheckedAt).slice(0, BACKFILL_PER_LIST);
   await Promise.allSettled(unchecked.map((row) => enrichSession(row)));
+  const unnamed = rows
+    .filter((row) => row.deviceLocationStatus === 'granted' && !row.devicePlaceCheckedAt)
+    .slice(0, BACKFILL_PER_LIST);
+  await Promise.allSettled(unnamed.map((row) => nameDevicePlace(row)));
   return { sessions: rows.map((row) => toPublic(row, currentId)), ...(token ? { token } : {}) };
+}
+
+/** Records this device’s location on the current session, once, when sign-in could not send it (single sign-on). */
+export async function attachSessionLocation(user, sessionId, location) {
+  if (!sessionId) throw ApiError.badRequest('This sign-in has no session to attach a location to.');
+  const row = await UserSession.findOne({ where: { id: sessionId, userId: user.id } });
+  if (!row || !isLive(row)) throw ApiError.notFound('Session not found');
+  await saveDeviceLocation(row, location);
+  return toPublic(row, sessionId);
 }
 
 /** Signs one other device out. This device uses the normal sign-out. */

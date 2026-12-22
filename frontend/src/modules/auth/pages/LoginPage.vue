@@ -337,6 +337,9 @@ const showOidc = computed(() => {
       </template>
     </Button>
     <Button v-if="mfaStep" type="button" variant="ghost" class="w-full" @click="backToPassword">Back</Button>
+    <p class="text-center text-xs leading-relaxed text-muted-foreground">
+      Sign-in asks for this device’s location so you can recognise the session later. You can decline.
+    </p>
   </form>
 
   <p v-else-if="errorMessage" class="bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{{ errorMessage }}</p>

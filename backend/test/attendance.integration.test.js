@@ -176,6 +176,62 @@ describe('corrections', () => {
   });
 });
 
+describe('leave', () => {
+  const nextWeekday = (from, offset = 1) => {
+    let date = addDays(from, offset);
+    while ([0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay())) date = addDays(date, 1);
+    return date;
+  };
+  let leaveId;
+  let leaveDate;
+
+  it('lets a person ask for leave, but not for overlapping days or more than the balance', async () => {
+    leaveDate = nextWeekday(today, 3);
+    const preview = await asWorker('GET', `/attendance/leave/preview?startDate=${leaveDate}&endDate=${leaveDate}&type=paid`);
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.equal(preview.body.days, 1);
+    assert.equal(preview.body.balance.remaining, 18);
+
+    const created = await asWorker('POST', '/attendance/leave', { startDate: leaveDate, endDate: leaveDate, type: 'paid', reason: 'Family event' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    leaveId = created.body.leave.id;
+    assert.equal(created.body.leave.days, 1);
+    assert.equal((await asWorker('POST', '/attendance/leave', { startDate: leaveDate, endDate: leaveDate, type: 'paid', reason: 'Asking twice here' })).status, 409);
+    assert.equal((await asWorker('GET', `/attendance/leave/balance?year=${leaveDate.slice(0, 4)}`)).body.balance.remaining, 17);
+
+    assert.equal((await asOwner('PUT', '/attendance/settings', { annualPaidLeaveDays: 0 })).status, 200);
+    const other = nextWeekday(leaveDate, 1);
+    assert.equal((await asWorker('POST', '/attendance/leave', { startDate: other, endDate: other, type: 'paid', reason: 'No balance left' })).status, 400);
+    assert.equal((await asOwner('PUT', '/attendance/settings', { annualPaidLeaveDays: 18 })).status, 200);
+  });
+
+  it('is approved by the team lead and marks the day as leave', async () => {
+    assert.equal((await asWorker('POST', `/attendance/leave/${leaveId}/approve`)).status, 403);
+    const ownerDate = nextWeekday(leaveDate, 2);
+    const own = await asOwner('POST', '/attendance/leave', { startDate: ownerDate, endDate: ownerDate, type: 'unpaid', reason: 'Personal day away' });
+    assert.equal(own.status, 201, JSON.stringify(own.body));
+    assert.equal((await asOwner('POST', `/attendance/leave/${own.body.leave.id}/approve`)).status, 200);
+    assert.equal((await asOutsider('POST', `/attendance/leave/${leaveId}/approve`)).status, 403);
+    const approved = await asLead('POST', `/attendance/leave/${leaveId}/approve`);
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    assert.equal(approved.body.leave.status, 'approved');
+    const month = leaveDate.slice(0, 7);
+    const calendar = await asWorker('GET', `/attendance/calendar?month=${month}`);
+    assert.equal(calendar.body.days.find((day) => day.date === leaveDate).status, 'leave');
+    const away = await asLead('GET', `/attendance/leave/away?from=${leaveDate}&to=${leaveDate}`);
+    assert.ok(away.body.away.some((item) => item.id === leaveId));
+  });
+
+  it('lets the person cancel leave that has not started, which frees the day and the balance', async () => {
+    const cancelled = await asWorker('POST', `/attendance/leave/${leaveId}/cancel`);
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.leave.status, 'cancelled');
+    const calendar = await asWorker('GET', `/attendance/calendar?month=${leaveDate.slice(0, 7)}`);
+    assert.notEqual(calendar.body.days.find((day) => day.date === leaveDate).status, 'leave');
+    assert.equal((await asWorker('GET', `/attendance/leave/balance?year=${leaveDate.slice(0, 4)}`)).body.balance.remaining, 18);
+  });
+});
+
 describe('HR corrections', () => {
   it('lets HR mark a day with a reason, and nobody else', async () => {
     const body = { userId: worker.user.id, workDate: today, status: 'unpaid_leave', note: 'Approved leave without pay' };

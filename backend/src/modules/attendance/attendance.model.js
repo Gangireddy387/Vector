@@ -1,12 +1,14 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../database/connection.js';
 
-/** How a day was recorded: from a person's own punch, an approved correction, or an HR edit. */
-export const ATTENDANCE_SOURCES = ['web', 'regularized', 'manual'];
+/** How a day was recorded: from a person's own punch, an approved correction, approved leave, or an HR edit. */
+export const ATTENDANCE_SOURCES = ['web', 'regularized', 'leave', 'manual'];
 export const ATTENDANCE_WORK_MODES = ['office', 'remote'];
-/** Stored day outcomes. `leave` is paid, `unpaid_leave` becomes loss of pay (both are set by HR). */
+/** Stored day outcomes. `leave` is paid, `unpaid_leave` becomes loss of pay. */
 export const ATTENDANCE_STATUSES = ['present', 'half_day', 'absent', 'leave', 'unpaid_leave'];
 export const REGULARIZATION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
+export const LEAVE_TYPES = ['paid', 'unpaid'];
+export const LEAVE_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 export const MISSED_TIMESHEET_ACTIONS = ['flag', 'lop'];
 
 /**
@@ -32,6 +34,8 @@ HrSetting.init(
     overtimeAfterMinutes: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 540 },
     /** How many days back a person can ask to correct a day. */
     regularizationWindowDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 45 },
+    /** Paid leave days each person can take in a calendar year. Pending and approved requests both count. */
+    annualPaidLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 18 },
     timesheetsRequired: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     /** First Monday that needs a timesheet (null = every week). */
     timesheetsFrom: { type: DataTypes.DATEONLY, allowNull: true },
@@ -117,6 +121,41 @@ AttendanceRegularization.init(
     indexes: [
       { fields: ['organization_id', 'status'] },
       { fields: ['user_id', 'work_date'] },
+    ],
+  },
+);
+
+/**
+ * A request to be away. On approval each working day in the range is written onto attendance
+ * as paid leave or unpaid leave, so payroll sees it without a second edit.
+ */
+export class LeaveRequest extends Model {}
+
+LeaveRequest.init(
+  {
+    id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+    organizationId: { type: DataTypes.UUID, allowNull: false },
+    userId: { type: DataTypes.UUID, allowNull: false },
+    startDate: { type: DataTypes.DATEONLY, allowNull: false },
+    endDate: { type: DataTypes.DATEONLY, allowNull: false },
+    /** paid draws down the yearly balance; unpaid becomes loss of pay. */
+    type: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'paid' },
+    reason: { type: DataTypes.STRING(500), allowNull: false },
+    /** Working days counted when the request was made (weekends and company holidays skipped). */
+    days: { type: DataTypes.INTEGER, allowNull: false },
+    workingDates: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    status: { type: DataTypes.STRING(12), allowNull: false, defaultValue: 'pending' },
+    reviewedById: { type: DataTypes.UUID, allowNull: true },
+    reviewedAt: { type: DataTypes.DATE, allowNull: true },
+    reviewNote: { type: DataTypes.STRING(500), allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: 'LeaveRequest',
+    tableName: 'leave_requests',
+    indexes: [
+      { fields: ['organization_id', 'status'] },
+      { fields: ['user_id', 'start_date', 'end_date'] },
     ],
   },
 );

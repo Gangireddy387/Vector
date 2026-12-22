@@ -17,6 +17,7 @@ import {
   mfaRegenerateSchema,
   registerSchema,
   resetPasswordSchema,
+  sessionLocationSchema,
   updateProfileSchema,
 } from './auth.validation.js';
 
@@ -56,6 +57,7 @@ router.get('/me/export', authenticate, controller.exportAccount);
 router.patch('/me', authenticate, validate({ body: updateProfileSchema }), controller.updateProfile);
 router.patch('/me/password', authenticate, validate({ body: changePasswordSchema }), controller.changePassword);
 router.get('/me/sessions', authenticate, controller.listSessions);
+router.post('/me/sessions/location', authenticate, validate({ body: sessionLocationSchema }), controller.attachSessionLocation);
 router.post('/me/sessions/revoke-others', authenticate, controller.revokeOtherSessions);
 router.delete('/me/sessions/:sessionId', authenticate, validate({ params: z.object({ sessionId: z.string().uuid() }) }), controller.revokeSession);
 router.post('/me/mfa/setup', authenticate, controller.setupMfa);

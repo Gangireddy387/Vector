@@ -20,7 +20,11 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 const saving = ref(false)
 
-const clone = (settings: HrSettings): HrSettings => ({ ...settings, weeklyOffs: [...settings.weeklyOffs] })
+const clone = (settings: HrSettings): HrSettings => ({
+  ...settings,
+  weeklyOffs: [...settings.weeklyOffs],
+  annualPaidLeaveDays: settings.annualPaidLeaveDays ?? 18,
+})
 
 async function load() {
   loading.value = true
@@ -43,7 +47,7 @@ const dirty = computed(() => Object.keys(patch.value).length > 0)
 const problem = computed(() => (form.value ? validateSettings(form.value) : null))
 
 /** NumberField keeps text; these bridge it to the numeric settings. */
-function numberModel(key: 'graceMinutes' | 'fullDayMinutes' | 'halfDayMinutes' | 'overtimeAfterMinutes' | 'regularizationWindowDays') {
+function numberModel(key: 'graceMinutes' | 'fullDayMinutes' | 'halfDayMinutes' | 'overtimeAfterMinutes' | 'regularizationWindowDays' | 'annualPaidLeaveDays') {
   return computed({
     get: () => (form.value ? String(form.value[key]) : ''),
     set: (value: string) => {
@@ -56,6 +60,7 @@ const fullDay = numberModel('fullDayMinutes')
 const halfDay = numberModel('halfDayMinutes')
 const overtimeAfter = numberModel('overtimeAfterMinutes')
 const windowDays = numberModel('regularizationWindowDays')
+const paidLeaveDays = numberModel('annualPaidLeaveDays')
 
 const dueWeekday = computed({
   get: () => String(form.value?.timesheetDueWeekday ?? 1),
@@ -130,6 +135,9 @@ const reset = () => original.value && (form.value = clone(original.value))
           </FormField>
           <FormField label="Correction window (days)" for="rule-window" hint="How far back people can ask for a correction.">
             <NumberField id="rule-window" v-model="windowDays" class="pointer-coarse:h-11" :min="1" :max="180" aria-label="Correction window in days" />
+          </FormField>
+          <FormField label="Paid leave (days a year)" for="rule-leave" hint="Pending requests hold these days until they are approved or cancelled.">
+            <NumberField id="rule-leave" v-model="paidLeaveDays" class="pointer-coarse:h-11" :min="0" :max="365" aria-label="Paid leave days a year" />
           </FormField>
           <FormField label="Full day (minutes)" for="rule-full" :hint="`= ${formatMinutes(form.fullDayMinutes)} worked counts as present`">
             <NumberField id="rule-full" v-model="fullDay" class="pointer-coarse:h-11" :min="60" :max="1440" :step="15" aria-label="Full day in minutes" />

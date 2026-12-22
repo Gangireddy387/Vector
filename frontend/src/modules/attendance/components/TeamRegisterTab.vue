@@ -187,10 +187,11 @@ const editable = (row: DailyRow) => props.canEdit && canEditDay({ date: date.val
                 Out GPS
               </a>
             </div>
-            <div v-if="late(row) !== '-' || row.pendingRegularization || editable(row)" class="mt-2 flex flex-wrap items-center gap-1.5">
+            <div v-if="late(row) !== '-' || row.pendingRegularization || row.pendingLeave || editable(row)" class="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge v-if="late(row) !== '-'" variant="warning" class="rounded-full">Late {{ late(row) }}</Badge>
               <Badge v-if="zoneHint(row) && row.record?.checkInAt" variant="outline" class="rounded-full">Times in {{ zoneHint(row) }}</Badge>
               <Badge v-if="row.pendingRegularization" variant="soft" class="rounded-full">Request pending</Badge>
+              <Badge v-if="row.pendingLeave" variant="soft" class="rounded-full">Leave pending</Badge>
               <Button v-if="editable(row)" variant="outline" size="xs" class="ml-auto pointer-coarse:h-10 pointer-coarse:px-3" @click="openEdit(row)"><Pencil /> Edit day</Button>
             </div>
           </li>
@@ -242,6 +243,7 @@ const editable = (row: DailyRow) => props.canEdit && canEditDay({ date: date.val
                   </a>
                   <Badge v-if="zoneHint(row) && row.record?.checkInAt" variant="outline" class="rounded-full">Times in {{ zoneHint(row) }}</Badge>
                   <Badge v-if="row.pendingRegularization" variant="soft" class="rounded-full">Request pending</Badge>
+                  <Badge v-if="row.pendingLeave" variant="soft" class="rounded-full">Leave pending</Badge>
                   <Button v-if="editable(row)" variant="outline" size="xs" @click.stop="openEdit(row)"><Pencil /> Edit day</Button>
                 </div>
               </td>

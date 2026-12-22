@@ -58,7 +58,7 @@ export interface AttendanceRecord {
 export interface LateRequest {
   id: string
   userId: string
-  user: PersonSummary | null
+  user: UserSummary | null
   workDate: string
   checkInAt: string | null
   lateMinutes: number
@@ -89,6 +89,51 @@ export interface AttendanceRulesView {
   regularizationWindowDays: number
 }
 
+export type LeaveType = 'paid' | 'unpaid'
+export type LeaveStatus = RegularizationStatus
+
+export interface LeaveBalance {
+  year: number
+  entitlement: number
+  used: number
+  remaining: number
+}
+
+export interface LeavePreview {
+  startDate: string
+  endDate: string
+  type: LeaveType
+  today: string
+  days: number
+  workingDates: string[]
+  balance: LeaveBalance
+  enoughBalance: boolean
+}
+
+export interface LeaveRequest {
+  id: string
+  userId: string
+  user: UserSummary | null
+  startDate: string
+  endDate: string
+  type: LeaveType
+  reason: string
+  days: number
+  workingDates: string[]
+  status: LeaveStatus
+  reviewedBy: UserSummary | null
+  reviewedAt: string | null
+  reviewNote: string | null
+  createdAt: string
+}
+
+export interface LeaveInput {
+  startDate: string
+  endDate: string
+  type: LeaveType
+  reason: string
+}
+
 export interface HrSettings extends AttendanceRulesView {
   overtimeEnabled: boolean
   overtimeAfterMinutes: number
@@ -97,6 +142,8 @@ export interface HrSettings extends AttendanceRulesView {
   /** 0 = Sunday. */
   timesheetDueWeekday: number
   timesheetMissedAction: MissedTimesheetAction
+  /** Paid leave days each person can take in a calendar year. */
+  annualPaidLeaveDays: number
 }
 
 export interface TodayState {
@@ -120,6 +167,7 @@ export interface CalendarDay {
   holiday: HolidayRef | null
   record: AttendanceRecord | null
   pendingRegularization: boolean
+  pendingLeave?: boolean
 }
 
 export interface MonthSummary {
@@ -164,6 +212,7 @@ export interface DailyRow {
   status: DayStatus
   record: AttendanceRecord | null
   pendingRegularization: boolean
+  pendingLeave?: boolean
 }
 
 export interface DailyRegister {
@@ -214,6 +263,7 @@ export interface PayrollPeriod {
   /** The month is over (its last day has passed). */
   ended: boolean
   pendingRegularizations: number
+  pendingLeaveRequests?: number
 }
 
 export interface PayrollRow {
@@ -344,6 +394,20 @@ export const attendanceApi = {
     http
       .post<{ regularization: Regularization }>(`/attendance/regularizations/${id}/reject`, { note: note?.trim() || undefined })
       .then((r) => r.data.regularization),
+
+  listLeave: (view: 'mine' | 'team', status?: LeaveStatus) =>
+    http.get<{ leave: LeaveRequest[] }>('/attendance/leave', { params: { view, status } }).then((r) => r.data.leave),
+  leaveBalance: (year?: number) =>
+    http.get<{ balance: LeaveBalance }>('/attendance/leave/balance', { params: { year } }).then((r) => r.data.balance),
+  previewLeave: (input: { startDate: string; endDate: string; type: LeaveType }) =>
+    http.get<LeavePreview>('/attendance/leave/preview', { params: input }).then((r) => r.data),
+  requestLeave: (input: LeaveInput) => http.post<{ leave: LeaveRequest }>('/attendance/leave', input).then((r) => r.data.leave),
+  cancelLeave: (id: string) => http.post<{ leave: LeaveRequest }>(`/attendance/leave/${id}/cancel`).then((r) => r.data.leave),
+  approveLeave: (id: string) => http.post<{ leave: LeaveRequest }>(`/attendance/leave/${id}/approve`).then((r) => r.data.leave),
+  rejectLeave: (id: string, note?: string) =>
+    http.post<{ leave: LeaveRequest }>(`/attendance/leave/${id}/reject`, { note: note?.trim() || undefined }).then((r) => r.data.leave),
+  listAway: (from: string, to: string) =>
+    http.get<{ away: LeaveRequest[] }>('/attendance/leave/away', { params: { from, to } }).then((r) => r.data.away),
 
   getSettings: () => http.get<{ settings: HrSettings }>('/attendance/settings').then((r) => r.data.settings),
   updateSettings: (patch: HrSettingsPatch) =>

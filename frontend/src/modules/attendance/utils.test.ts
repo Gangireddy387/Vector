@@ -31,6 +31,7 @@ const settings = (overrides: Partial<HrSettings> = {}): HrSettings => ({
   overtimeEnabled: false,
   overtimeAfterMinutes: 540,
   regularizationWindowDays: 45,
+  annualPaidLeaveDays: 18,
   timesheetsRequired: false,
   timesheetsFrom: null,
   timesheetDueWeekday: 1,

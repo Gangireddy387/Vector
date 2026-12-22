@@ -13,11 +13,26 @@ export const organizationSlug = z
   .max(40, 'Keep the address under 40 characters')
   .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, 'Use lowercase letters, numbers and hyphens');
 
-export const registerSchema = z.object({ name, email, password, organizationName, organizationSlug });
-export const loginSchema = z.object({ email, password: z.string().min(1, 'Password is required') });
+/** Browser location captured at sign-in. Optional: a declined or failed reading still lets the person in. */
+export const sessionLocationSchema = z
+  .object({
+    status: z.enum(['granted', 'denied', 'unavailable']),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+    accuracy: z.number().min(0).max(100000).optional(),
+  })
+  .refine((value) => value.status !== 'granted' || (typeof value.lat === 'number' && typeof value.lng === 'number'), {
+    message: 'Latitude and longitude are required when location is granted',
+    path: ['lat'],
+  });
+
+const signInLocation = { location: sessionLocationSchema.optional() };
+
+export const registerSchema = z.object({ name, email, password, organizationName, organizationSlug, ...signInLocation });
+export const loginSchema = z.object({ email, password: z.string().min(1, 'Password is required'), ...signInLocation });
 export const forgotPasswordSchema = z.object({ email });
-export const resetPasswordSchema = z.object({ token: z.string().min(10), password });
-export const acceptInviteSchema = z.object({ token: z.string().min(10), name, password });
+export const resetPasswordSchema = z.object({ token: z.string().min(10), password, ...signInLocation });
+export const acceptInviteSchema = z.object({ token: z.string().min(10), name, password, ...signInLocation });
 
 export const updateProfileSchema = z.object({
   name: name.optional(),
@@ -82,7 +97,7 @@ export const changePasswordSchema = z.object({
   newPassword: password,
 });
 
-export const acceptInviteQuickSchema = z.object({ token: z.string().min(10) });
+export const acceptInviteQuickSchema = z.object({ token: z.string().min(10), location: sessionLocationSchema.optional() });
 
 /** Password accounts send `password`; OAuth-only accounts send `confirmEmail` (checked in the service). */
 export const deleteAccountSchema = z
@@ -110,6 +125,7 @@ export const mfaLoginSchema = z
     mfaToken: z.string().min(20),
     code: totpCode.optional(),
     recoveryCode: recoveryCode.optional(),
+    location: sessionLocationSchema.optional(),
   })
   .refine((body) => Boolean(body.code) !== Boolean(body.recoveryCode), {
     message: 'Enter either an authenticator code or a recovery code',

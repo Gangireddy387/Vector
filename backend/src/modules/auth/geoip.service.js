@@ -52,14 +52,24 @@ async function fetchLocation(ip) {
   });
   const data = await response.json();
   if (!response.ok || data?.success === false || !data?.ip) throw new Error(data?.message ?? `lookup failed (${response.status})`);
+  const latitude = Number(data.latitude);
+  const longitude = Number(data.longitude);
+  const asn = data.connection?.asn;
   return {
     ip: normalizeIp(data.ip),
     city: data.city || null,
     region: data.region || null,
+    regionCode: data.region_code || null,
     country: data.country || null,
     countryCode: data.country_code || null,
+    continent: data.continent || null,
+    postal: data.postal || null,
+    latitude: Number.isFinite(latitude) ? latitude : null,
+    longitude: Number.isFinite(longitude) ? longitude : null,
     timezone: data.timezone?.id || null,
     isp: data.connection?.isp || data.connection?.org || null,
+    networkOrg: data.connection?.org || null,
+    asn: asn === 0 || asn ? String(asn) : null,
   };
 }
 
@@ -93,9 +103,63 @@ export async function lookupLocation(ip = null) {
   return request;
 }
 
+const placeCache = new Map();
+
+function text(value, max) {
+  const trimmed = String(value ?? '').trim();
+  return trimmed ? trimmed.slice(0, max) : null;
+}
+
+/**
+ * Turns device coordinates into a street address with OpenStreetMap. `null` when the lookup is off, fails or times out.
+ * Coordinates are rounded to about 10 metres before they are sent or cached.
+ */
+export async function reverseGeocode(latitude, longitude) {
+  if (!config.geoip.enabled) return null;
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const cached = placeCache.get(key);
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/reverse');
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('lat', lat.toFixed(6));
+    url.searchParams.set('lon', lng.toFixed(6));
+    url.searchParams.set('zoom', '18');
+    url.searchParams.set('addressdetails', '1');
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Vector session location' },
+      signal: AbortSignal.timeout(config.geoip.timeoutMs),
+    });
+    const data = await response.json();
+    if (!response.ok || !data || data.error) throw new Error(data?.error ?? `lookup failed (${response.status})`);
+    const address = data.address ?? {};
+    const value = {
+      place: text(data.display_name, 300),
+      street: text([address.house_number, address.road].filter(Boolean).join(' '), 160),
+      locality: text(address.suburb || address.neighbourhood || address.quarter || address.city_district, 120),
+      city: text(address.city || address.town || address.village || address.municipality || address.county, 100),
+      region: text(address.state || address.region, 100),
+      postal: text(address.postcode, 20),
+      country: text(address.country, 100),
+      countryCode: text(address.country_code, 2)?.toUpperCase() ?? null,
+    };
+    if (placeCache.size >= CACHE_SIZE) placeCache.delete(placeCache.keys().next().value);
+    placeCache.set(key, { at: Date.now(), value });
+    return value;
+  } catch (error) {
+    console.warn(`[geoip] could not name ${key}: ${error.message}`);
+    return null;
+  }
+}
+
 /** For tests. */
 export function resetGeoipCache() {
   cache.clear();
   failures.clear();
   inflight.clear();
+  placeCache.clear();
 }

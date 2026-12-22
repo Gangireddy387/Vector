@@ -52,6 +52,12 @@ const SECTIONS: LegalSection[] = [
     <ul>
       <li><strong>Activity history</strong> — who changed what and when inside a workspace, shown in task history and activity feeds.</li>
       <li><strong>Technical data</strong> — IP address, browser and device type, and request times in server logs, used for security and troubleshooting.</li>
+      <li>
+        <strong>Sign-in location</strong> — when you sign in, the browser may ask for this device’s location. If you allow it, we store the coordinates,
+        accuracy and the place name with that session, and show them to you in Settings under Sessions. We also look up the public IP address to record the
+        city, region, country, postal code, coordinates, network provider and time zone. You can decline the browser prompt; sign-in still works and the session
+        then shows the network details only.
+      </li>
       <li><strong>Last active time</strong> — so admins can see account status.</li>
     </ul>
 
@@ -88,6 +94,10 @@ const SECTIONS: LegalSection[] = [
       <li><strong>People in your workspace</strong> — members can see each other’s names, emails and the work they are part of, according to their project roles.</li>
       <li><strong>Hosting and database providers</strong> — to store and serve the application and its data.</li>
       <li><strong>Email delivery (SendGrid)</strong> — recipient addresses and message content for service emails.</li>
+      <li>
+        <strong>Location lookup</strong> — a sign-in IP address may be sent to ipwho.is, and device coordinates captured at sign-in may be sent to OpenStreetMap,
+        so the session can show a place name. This does not happen when location lookup is switched off.
+      </li>
       <li><strong>AI provider (OpenAI)</strong> — only when AI features are enabled, as described above.</li>
       <li><strong>Legal and safety</strong> — when required by law or to protect rights, property or safety.</li>
       <li><strong>Business transfers</strong> — if the service is merged or sold, subject to this policy.</li>

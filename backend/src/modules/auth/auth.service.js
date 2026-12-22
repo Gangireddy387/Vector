@@ -68,6 +68,12 @@ export async function describeSession(user, membership, memberships) {
   };
 }
 
+/** Precise device location stays on the session record, not in the workspace audit trail. */
+function auditSafe(meta = {}) {
+  const { location: _location, ...rest } = meta;
+  return rest;
+}
+
 /** Signs the person in on this browser/device: records it in their session list and returns the app's session state. */
 const buildSession = async (user, meta = {}) => {
   await user.update({ lastSeenAt: new Date() });
@@ -112,7 +118,7 @@ export async function login({ email, password }, auditMeta = {}) {
     return { mfaRequired: true, mfaToken: signMfaToken(user, { method: 'password' }) };
   }
   const session = await buildSession(user, { ...auditMeta, method: 'password' });
-  void logAuthForUser(user.id, { action: 'auth.login', meta: { method: 'password', mfa: false, ...auditMeta } });
+  void logAuthForUser(user.id, { action: 'auth.login', meta: { method: 'password', mfa: false, ...auditSafe(auditMeta) } });
   return session;
 }
 
@@ -146,13 +152,13 @@ export async function verifyMfaLogin({ mfaToken, code, recoveryCode }, auditMeta
     if (!remaining) throw ApiError.unauthorized('That recovery code is invalid or already used');
     await user.update({ mfaRecoveryCodes: remaining });
     const session = await buildSession(user, { ...auditMeta, method });
-    void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, recovery: true, ...auditMeta } });
+    void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, recovery: true, ...auditSafe(auditMeta) } });
     return session;
   }
   const secret = decryptSecret(user.mfaSecret);
   if (!code || !verifyTotp(secret, code)) throw ApiError.unauthorized('Incorrect authenticator code');
   const session = await buildSession(user, { ...auditMeta, method });
-  void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, ...auditMeta } });
+  void logAuthForUser(user.id, { action: 'auth.login', meta: { method, mfa: true, ...auditSafe(auditMeta) } });
   return session;
 }
 

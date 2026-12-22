@@ -35,6 +35,7 @@ import {
   type Session,
   type SessionState,
 } from './auth.api'
+import { captureSignInLocation } from './sign-in-location'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(getStoredToken())
@@ -275,6 +276,7 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = rawToken
       setStoredToken(rawToken)
       applyState(await authApi.me())
+      if (!embed) await rememberSignInLocation()
       if (!embed && user.value?.isSuperAdmin) {
         localStorage.setItem(SUPER_ADMIN_TOKEN_KEY, rawToken)
         localStorage.removeItem(TOKEN_STORAGE_KEY)
@@ -289,22 +291,45 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Records this device’s location on the session that just signed in. A declined reading does not undo the sign-in. */
+  async function rememberSignInLocation() {
+    try {
+      await authApi.attachSessionLocation(await captureSignInLocation())
+    } catch {
+      /* The session stays open when the location cannot be saved. */
+    }
+  }
+
   /** Returns an MFA challenge when two-factor is on; otherwise applies the session. */
   async function login(payload: { email: string; password: string }): Promise<LoginResult> {
     const result = await authApi.login(payload)
-    if (!isMfaChallenge(result)) applySession(result)
+    if (!isMfaChallenge(result)) {
+      applySession(result)
+      await rememberSignInLocation()
+    }
     return result
   }
-  const verifyMfaLogin = async (payload: { mfaToken: string; code?: string; recoveryCode?: string }) =>
+  const verifyMfaLogin = async (payload: { mfaToken: string; code?: string; recoveryCode?: string }) => {
     applySession(await authApi.verifyMfaLogin(payload))
-  const register = async (payload: RegisterPayload) => applySession(await authApi.register(payload))
-  const resetPassword = async (payload: { token: string; password: string }) => applySession(await authApi.resetPassword(payload))
-  const acceptInvite = async (payload: { token: string; name: string; password: string }) =>
+    await rememberSignInLocation()
+  }
+  const register = async (payload: RegisterPayload) => {
+    applySession(await authApi.register(payload))
+    await rememberSignInLocation()
+  }
+  const resetPassword = async (payload: { token: string; password: string }) => {
+    applySession(await authApi.resetPassword(payload))
+    await rememberSignInLocation()
+  }
+  const acceptInvite = async (payload: { token: string; name: string; password: string }) => {
     applySession(await authApi.acceptInvite(payload))
+    await rememberSignInLocation()
+  }
   /** One-click invitation: signs in and returns the temporary password to show once. */
   async function acceptInviteQuick(inviteToken: string) {
     const { temporaryPassword, ...session } = await authApi.acceptInviteQuick(inviteToken)
     applySession(session)
+    await rememberSignInLocation()
     return temporaryPassword
   }
 

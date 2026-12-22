@@ -159,6 +159,7 @@ describe('accounts and tokens', () => {
     assert.equal(device.publicIp, '203.0.113.9', 'an address that is already public is the public address');
     assert.match(device.userAgent, /Chrome\/126/);
     assert.equal(device.location, null, 'no location lookup runs in tests');
+    assert.equal(device.deviceLocation, null, 'a sign-in that sent no device location has none');
 
     // The test's own sign-in (register) came from this computer: shown as its address on the network when it has
     // one (otherwise the loopback address), and the raw connection address is kept.
@@ -170,6 +171,37 @@ describe('accounts and tokens', () => {
     assert.equal(own.publicIp, null, 'no lookup runs in tests, so there is no public address either');
     assert.equal(device.viaLoopback, false, 'a device that connected from the internet is shown as it is');
     assert.equal(device.connectedVia, null);
+  });
+
+  it('keeps the device location captured at sign-in', async () => {
+    const lina = await signUp('lina');
+    const signedIn = await call('POST', '/auth/login', {
+      email: lina.email,
+      password: PASSWORD,
+      location: { status: 'granted', lat: 17.4156, lng: 78.4347, accuracy: 18 },
+    });
+    assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body));
+    const listed = await call('GET', '/auth/me/sessions', null, signedIn.body.token);
+    const current = listed.body.sessions.find((session) => session.current);
+    assert.equal(current.deviceLocation.status, 'granted');
+    assert.equal(current.deviceLocation.latitude, 17.4156);
+    assert.equal(current.deviceLocation.longitude, 78.4347);
+    assert.equal(current.deviceLocation.accuracy, 18);
+    assert.equal(current.deviceLocation.place, null, 'place names are not looked up in tests');
+
+    const later = await call('POST', '/auth/me/sessions/location', { status: 'granted', lat: 1, lng: 1, accuracy: 5 }, signedIn.body.token);
+    assert.equal(later.status, 200, JSON.stringify(later.body));
+    assert.equal(later.body.deviceLocation.latitude, 17.4156, 'a later reading does not replace the sign-in location');
+
+    const declined = await call('POST', '/auth/login', {
+      email: lina.email,
+      password: PASSWORD,
+      location: { status: 'denied' },
+    });
+    const declinedList = await call('GET', '/auth/me/sessions', null, declined.body.token);
+    const declinedSession = declinedList.body.sessions.find((session) => session.current);
+    assert.equal(declinedSession.deviceLocation.status, 'denied');
+    assert.equal(declinedSession.deviceLocation.latitude, undefined);
   });
 
   it('only lets people manage their own sessions', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, ClipboardCheck, Lock, Settings2, Users } from 'lucide-vue-next'
+import { CalendarClock, ClipboardCheck, Lock, Palmtree, Settings2, Users } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -16,12 +16,16 @@ import { useHrAccess } from '@/lib/hr-access'
 import {
   type CalendarDay,
   type CalendarMonth,
+  type LeaveBalance,
+  type LeaveRequest,
   type Regularization,
   type TodayState,
   type WorkMode,
   attendanceApi,
 } from '../attendance.api'
 import AttendanceCalendar from '../components/AttendanceCalendar.vue'
+import LeaveRequestDialog from '../components/LeaveRequestDialog.vue'
+import LeaveRequestList from '../components/LeaveRequestList.vue'
 import MonthNav from '../components/MonthNav.vue'
 import MonthSummaryTiles from '../components/MonthSummaryTiles.vue'
 import PunchCard from '../components/PunchCard.vue'
@@ -47,6 +51,13 @@ const requests = ref<Regularization[]>([])
 const requestsError = ref<string | null>(null)
 const loadingRequests = ref(false)
 const cancellingId = ref<string | null>(null)
+
+const leaveItems = ref<LeaveRequest[]>([])
+const leaveError = ref<string | null>(null)
+const loadingLeave = ref(false)
+const leaveBalance = ref<LeaveBalance | null>(null)
+const leaveOpen = ref(false)
+const cancellingLeaveId = ref<string | null>(null)
 
 const correcting = ref<CalendarDay | null>(null)
 const correctionOpen = ref(false)
@@ -97,14 +108,29 @@ async function loadRequests() {
   }
 }
 
+async function loadLeave() {
+  loadingLeave.value = true
+  try {
+    const year = today.value ? Number(today.value.date.slice(0, 4)) : new Date().getFullYear()
+    const [items, balance] = await Promise.all([attendanceApi.listLeave('mine'), attendanceApi.leaveBalance(year)])
+    leaveItems.value = items
+    leaveBalance.value = balance
+    leaveError.value = null
+  } catch (error) {
+    leaveError.value = getErrorMessage(error)
+  } finally {
+    loadingLeave.value = false
+  }
+}
+
 async function refreshAll() {
-  await Promise.all([loadToday(), loadCalendar(), loadRequests()])
+  await Promise.all([loadToday(), loadCalendar(), loadRequests(), loadLeave()])
 }
 
 onMounted(async () => {
   void loadAccess(true)
   await loadToday()
-  await Promise.all([loadCalendar(), loadRequests()])
+  await Promise.all([loadCalendar(), loadRequests(), loadLeave()])
 })
 
 watch(month, (_value, previous) => {
@@ -208,14 +234,42 @@ async function cancelRequest(item: Regularization) {
 }
 
 const afterCorrection = () => Promise.all([loadCalendar(), loadRequests()])
+const afterLeave = () => Promise.all([loadCalendar(), loadLeave()])
 
 const pendingCount = computed(() => requests.value.filter((item) => item.status === 'pending').length)
+const pendingLeaveCount = computed(() => leaveItems.value.filter((item) => item.status === 'pending').length)
+const canCancelApprovedLeave = (item: LeaveRequest) => Boolean(today.value && item.startDate > today.value.date)
+
+async function cancelLeave(item: LeaveRequest) {
+  const confirmed = await confirm({
+    title: item.status === 'approved' ? 'Cancel this leave?' : 'Cancel this leave request?',
+    description:
+      item.status === 'approved'
+        ? 'Those days will no longer be marked as leave, and the paid days go back to your balance.'
+        : 'Your team lead will no longer see it. You can send a new one later.',
+    confirmLabel: item.status === 'approved' ? 'Cancel leave' : 'Cancel request',
+    cancelLabel: 'Keep it',
+    destructive: true,
+  })
+  if (!confirmed) return
+  cancellingLeaveId.value = item.id
+  try {
+    await attendanceApi.cancelLeave(item.id)
+    toast.success(item.status === 'approved' ? 'Leave cancelled' : 'Request cancelled')
+    await afterLeave()
+  } catch (error) {
+    toast.error(getErrorMessage(error))
+  } finally {
+    cancellingLeaveId.value = null
+  }
+}
 </script>
 
 <template>
   <PageFrame>
-    <PageHeader title="Attendance" description="Check in and out, see your month, and ask for corrections.">
+    <PageHeader title="Attendance" description="Check in and out, see your month, ask for leave, and request corrections.">
       <template #actions>
+        <Button size="sm" class="pointer-coarse:h-10" @click="leaveOpen = true"><Palmtree /> Ask for leave</Button>
         <Button v-if="access?.reviewer" variant="outline" size="sm" class="pointer-coarse:h-10" as-child>
           <RouterLink :to="{ name: 'attendance-team' }"><Users /> Team attendance</RouterLink>
         </Button>
@@ -238,6 +292,21 @@ const pendingCount = computed(() => requests.value.filter((item) => item.status 
       @punch-out="punchOut"
       @late-reason="submitLateReason"
     />
+
+    <section v-if="today && leaveBalance" class="grid grid-cols-3 gap-2" aria-label="Paid leave balance">
+      <Card class="p-3">
+        <p class="text-xs text-muted-foreground">Paid leave left</p>
+        <p class="text-lg font-semibold tabular-nums">{{ leaveBalance.remaining }}</p>
+      </Card>
+      <Card class="p-3">
+        <p class="text-xs text-muted-foreground">Used or pending</p>
+        <p class="text-lg font-semibold tabular-nums">{{ leaveBalance.used }}</p>
+      </Card>
+      <Card class="p-3">
+        <p class="text-xs text-muted-foreground">This year</p>
+        <p class="text-lg font-semibold tabular-nums">{{ leaveBalance.entitlement }}</p>
+      </Card>
+    </section>
 
     <section v-if="today" class="space-y-3" aria-labelledby="month-heading">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -268,6 +337,35 @@ const pendingCount = computed(() => requests.value.filter((item) => item.status 
       </EmptyState>
     </section>
 
+    <section v-if="today" class="space-y-3" aria-labelledby="leave-heading">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="leave-heading" class="text-base font-semibold">My leave</h2>
+          <Badge v-if="pendingLeaveCount" variant="warning" class="rounded-full">{{ pendingLeaveCount }} pending</Badge>
+        </div>
+        <Button variant="outline" size="sm" class="pointer-coarse:h-10" @click="leaveOpen = true">Ask for leave</Button>
+      </div>
+      <Skeleton v-if="loadingLeave && !leaveItems.length" class="h-24 rounded-xl" />
+      <EmptyState v-else-if="leaveError && !leaveItems.length" :icon="Palmtree" title="Leave did not load" :description="leaveError">
+        <Button @click="loadLeave">Try again</Button>
+      </EmptyState>
+      <EmptyState
+        v-else-if="!leaveItems.length"
+        :icon="Palmtree"
+        title="No leave requests"
+        description="Ask for paid or unpaid leave. Weekends and holidays are not counted."
+        class="rounded-xl border border-dashed py-8"
+      />
+      <LeaveRequestList
+        v-else
+        :items="leaveItems"
+        mode="mine"
+        :busy-id="cancellingLeaveId"
+        :can-cancel-approved="canCancelApprovedLeave"
+        @cancel="cancelLeave"
+      />
+    </section>
+
     <section v-if="today" class="space-y-3" aria-labelledby="requests-heading">
       <div class="flex items-center gap-2">
         <h2 id="requests-heading" class="text-base font-semibold">My requests</h2>
@@ -294,5 +392,6 @@ const pendingCount = computed(() => requests.value.filter((item) => item.status 
       :time-zone="today?.timeZone"
       @saved="afterCorrection"
     />
+    <LeaveRequestDialog v-model:open="leaveOpen" :default-date="today?.date" @saved="afterLeave" />
   </PageFrame>
 </template>

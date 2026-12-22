@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { ATTENDANCE_STATUSES, ATTENDANCE_WORK_MODES, MISSED_TIMESHEET_ACTIONS, REGULARIZATION_STATUSES } from './attendance.model.js';
+import {
+  ATTENDANCE_STATUSES,
+  ATTENDANCE_WORK_MODES,
+  LEAVE_STATUSES,
+  LEAVE_TYPES,
+  MISSED_TIMESHEET_ACTIONS,
+  REGULARIZATION_STATUSES,
+} from './attendance.model.js';
 
 const uuid = z.string().uuid();
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the YYYY-MM-DD format');
@@ -81,6 +88,7 @@ export const settingsBody = z
     overtimeEnabled: z.boolean(),
     overtimeAfterMinutes: z.number().int().min(60).max(1440),
     regularizationWindowDays: z.number().int().min(1).max(180),
+    annualPaidLeaveDays: z.number().int().min(0).max(365),
     timesheetsRequired: z.boolean(),
     timesheetsFrom: dateOnly.nullable(),
     timesheetDueWeekday: z.number().int().min(0).max(6),
@@ -88,6 +96,26 @@ export const settingsBody = z
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update' });
+
+export const listLeaveQuery = z.object({
+  view: z.enum(['mine', 'team']).default('mine'),
+  status: z.enum(LEAVE_STATUSES).optional(),
+});
+export const leaveBalanceQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()),
+});
+export const leavePreviewQuery = z.object({
+  startDate: dateOnly,
+  endDate: dateOnly,
+  type: z.enum(LEAVE_TYPES).default('paid'),
+});
+export const requestLeaveBody = z.object({
+  startDate: dateOnly,
+  endDate: dateOnly,
+  type: z.enum(LEAVE_TYPES).default('paid'),
+  reason: z.string().trim().min(5, 'Say why you need leave (at least 5 characters)').max(500),
+});
+export const leaveAwayQuery = z.object({ from: dateOnly, to: dateOnly });
 
 export const createHolidayBody = z.object({ date: dateOnly, name: z.string().trim().min(1).max(120), isOptional: z.boolean().default(false) });
 export const updateHolidayBody = createHolidayBody.partial().refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update' });

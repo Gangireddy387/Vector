@@ -21,7 +21,7 @@ export const PLAN_FEATURES = [
   { key: 'calendar', label: 'Calendar & due-date sync' }, // personal calendar + assignee due events
   { key: 'attachments', label: 'File attachments' },
   { key: 'timeTracking', label: 'Time tracking' },
-  /** Daily check-in/out, regularization requests, month close and a payroll hand-off for HR. */
+  /** Daily check-in/out, leave and correction requests, month close and a payroll hand-off for HR. */
   { key: 'attendance', label: 'Attendance' },
   /** Weekly timesheets submitted for manager approval and rolled up for HR payroll. */
   { key: 'timesheets', label: 'Timesheets' },

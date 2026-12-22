@@ -118,6 +118,11 @@ export const LEGEND_STATUSES: DayStatus[] = [
   'upcoming',
 ]
 
+export const leaveRangeLabel = (startDate: string, endDate: string) =>
+  startDate === endDate ? dayLabel(startDate) : `${dayLabel(startDate)} – ${dayLabel(endDate)}`
+
+export const LEAVE_TYPE_LABEL: Record<'paid' | 'unpaid', string> = { paid: 'Paid leave', unpaid: 'Unpaid leave' }
+
 export const REGULARIZATION_META: Record<RegularizationStatus, { label: string; variant: 'warning' | 'success' | 'destructive' | 'secondary' }> = {
   pending: { label: 'Pending', variant: 'warning' },
   approved: { label: 'Approved', variant: 'success' },
@@ -240,10 +245,10 @@ export const canEditDay = (day: { date: string; status: DayStatus }, today: stri
 export type PeriodState = 'closed' | 'ready' | 'blocked' | 'in_progress'
 
 /** Where a month stands on its way to payroll. */
-export function periodState(period: Pick<PayrollPeriod, 'closed' | 'ended' | 'pendingRegularizations'>): PeriodState {
+export function periodState(period: Pick<PayrollPeriod, 'closed' | 'ended' | 'pendingRegularizations' | 'pendingLeaveRequests'>): PeriodState {
   if (period.closed) return 'closed'
   if (!period.ended) return 'in_progress'
-  return period.pendingRegularizations > 0 ? 'blocked' : 'ready'
+  return period.pendingRegularizations > 0 || (period.pendingLeaveRequests ?? 0) > 0 ? 'blocked' : 'ready'
 }
 
 export const PERIOD_STATE_META: Record<PeriodState, { label: string; variant: 'success' | 'warning' | 'destructive' | 'secondary' | 'soft' }> = {
@@ -293,6 +298,7 @@ const SETTING_KEYS: (keyof HrSettings)[] = [
   'overtimeEnabled',
   'overtimeAfterMinutes',
   'regularizationWindowDays',
+  'annualPaidLeaveDays',
   'timesheetsRequired',
   'timesheetsFrom',
   'timesheetDueWeekday',
@@ -325,6 +331,9 @@ export function validateSettings(settings: HrSettings): string | null {
   }
   if (settings.regularizationWindowDays < 1 || settings.regularizationWindowDays > 180) {
     return 'People can correct between 1 and 180 days back.'
+  }
+  if (settings.annualPaidLeaveDays < 0 || settings.annualPaidLeaveDays > 365) {
+    return 'Paid leave must be between 0 and 365 days a year.'
   }
   return null
 }

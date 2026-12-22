@@ -10,6 +10,7 @@ export const DEFAULT_HR_SETTINGS = {
   overtimeEnabled: false,
   overtimeAfterMinutes: 540,
   regularizationWindowDays: 45,
+  annualPaidLeaveDays: 18,
   timesheetsRequired: false,
   timesheetsFrom: null,
   timesheetDueWeekday: 1,
@@ -79,6 +80,28 @@ export function monthDates(year, month) {
 }
 
 export const parseMonth = (value) => ({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) });
+
+/** Every calendar date from `start` through `end`, inclusive. */
+export function eachDate(start, end) {
+  const dates = [];
+  for (let date = start; date <= end; date = addDaysToDate(date, 1)) dates.push(date);
+  return dates;
+}
+
+/**
+ * Working days inside a leave range. Weekly offs and mandatory company holidays are not counted;
+ * optional holidays still are, matching how attendance treats those days.
+ */
+export function leaveWorkingDates(start, end, settings, holidays = new Map()) {
+  return eachDate(start, end).filter((date) => {
+    if (isWeeklyOff(date, settings)) return false;
+    const holiday = holidays.get(date);
+    return !(holiday && !holiday.isOptional);
+  });
+}
+
+/** How many of `dates` fall in `year`. */
+export const datesInYear = (dates, year) => dates.filter((date) => date.startsWith(`${year}-`)).length;
 
 /** Day statuses that count as the person being at work (a missed punch is given the benefit of the doubt). */
 export const WORKED_STATUSES = ['present', 'missed_punch', 'in_progress'];

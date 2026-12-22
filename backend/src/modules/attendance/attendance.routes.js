@@ -19,11 +19,16 @@ import {
   recordParams,
   rejectBody,
   lateReasonBody,
+  requestLeaveBody,
   requestRegularizationBody,
   saveRecordBody,
   settingsBody,
   updateHolidayBody,
   yearQuery,
+  leaveAwayQuery,
+  leaveBalanceQuery,
+  leavePreviewQuery,
+  listLeaveQuery,
 } from './attendance.validation.js';
 import { requireHr } from './hr-access.js';
 
@@ -62,6 +67,16 @@ router.post('/attendance/late-requests/:id/reject', feature, requireHr, validate
 router.post('/attendance/regularizations/:id/cancel', feature, validate({ params: idParams }), controller.cancelRegularization);
 router.post('/attendance/regularizations/:id/approve', feature, validate({ params: idParams }), controller.approveRegularization);
 router.post('/attendance/regularizations/:id/reject', feature, validate({ params: idParams, body: rejectBody }), controller.rejectRegularization);
+
+// Leave: ask, then a lead / department head / HR decides. Approval writes the days onto attendance.
+router.get('/attendance/leave', feature, validate({ query: listLeaveQuery }), controller.listLeave);
+router.get('/attendance/leave/balance', feature, validate({ query: leaveBalanceQuery }), controller.leaveBalance);
+router.get('/attendance/leave/preview', feature, validate({ query: leavePreviewQuery }), controller.previewLeave);
+router.get('/attendance/leave/away', feature, validate({ query: leaveAwayQuery }), controller.listAway);
+router.post('/attendance/leave', feature, validate({ body: requestLeaveBody }), controller.requestLeave);
+router.post('/attendance/leave/:id/cancel', feature, validate({ params: idParams }), controller.cancelLeave);
+router.post('/attendance/leave/:id/approve', feature, validate({ params: idParams }), controller.approveLeave);
+router.post('/attendance/leave/:id/reject', feature, validate({ params: idParams, body: rejectBody }), controller.rejectLeave);
 
 // People you review (HR: everyone): the day's register.
 router.get('/attendance/daily', feature, validate({ query: dailyQuery }), controller.daily);

@@ -202,8 +202,9 @@ const totals = computed(() => {
           Closed {{ formatDateTime(period.closedAt) }}<template v-if="period.closedBy"> by {{ period.closedBy.name }}</template>
         </p>
         <p v-else-if="periodState(period) === 'blocked'" class="text-xs text-muted-foreground">
-          {{ period.pendingRegularizations }} correction request{{ period.pendingRegularizations === 1 ? '' : 's' }} waiting.
-          <RouterLink :to="{ name: 'attendance-team', query: { tab: 'requests' } }" class="font-medium text-primary underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center">Decide them</RouterLink>
+          <template v-if="period.pendingRegularizations">{{ period.pendingRegularizations }} correction request{{ period.pendingRegularizations === 1 ? '' : 's' }} waiting. </template>
+          <template v-if="period.pendingLeaveRequests">{{ period.pendingLeaveRequests }} leave request{{ period.pendingLeaveRequests === 1 ? '' : 's' }} waiting. </template>
+          <RouterLink :to="{ name: 'attendance-team', query: { tab: period.pendingLeaveRequests && !period.pendingRegularizations ? 'leave' : 'requests' } }" class="font-medium text-primary underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center">Decide them</RouterLink>
         </p>
         <p v-else-if="periodState(period) === 'ready'" class="text-xs text-muted-foreground">The month is over and nothing is pending.</p>
         <p v-else class="text-xs text-muted-foreground">The month is not over yet.</p>
@@ -234,6 +235,9 @@ const totals = computed(() => {
       </div>
       <p v-if="summary && selectedPeriod && !selectedPeriod.closed && selectedPeriod.pendingRegularizations" class="text-xs text-muted-foreground">
         {{ selectedPeriod.pendingRegularizations }} correction request{{ selectedPeriod.pendingRegularizations === 1 ? ' is' : 's are' }} still pending for this month.
+      </p>
+      <p v-if="summary && selectedPeriod && !selectedPeriod.closed && selectedPeriod.pendingLeaveRequests" class="text-xs text-muted-foreground">
+        {{ selectedPeriod.pendingLeaveRequests }} leave request{{ selectedPeriod.pendingLeaveRequests === 1 ? ' is' : 's are' }} still pending for this month.
       </p>
 
       <div v-if="loadingSummary" class="space-y-2"><Skeleton v-for="index in 4" :key="index" class="h-14 rounded-xl" /></div>

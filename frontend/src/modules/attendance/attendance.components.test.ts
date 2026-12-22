@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   today: vi.fn(),
   calendar: vi.fn(),
   listRegularizations: vi.fn(),
+  listLeave: vi.fn(),
+  leaveBalance: vi.fn(),
   punchIn: vi.fn(),
   punchOut: vi.fn(),
   daily: vi.fn(),
@@ -81,6 +83,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   hrAccess.value = { hr: false, reviewer: false }
   api.listRegularizations.mockResolvedValue([])
+  api.listLeave.mockResolvedValue([])
+  api.leaveBalance.mockResolvedValue({ year: 2026, entitlement: 18, used: 0, remaining: 18 })
 })
 
 describe('AttendanceCalendar', () => {
@@ -102,19 +106,19 @@ describe('PunchCard', () => {
     const { default: PunchCard } = await import('./components/PunchCard.vue')
     const idle = mount(PunchCard, { props: { today: todayState(), busy: false } })
     expect(idle.text()).toContain('Check in')
-    expect(idle.text()).toContain('Not checked in yet')
+    expect(idle.text()).toContain('Not checked in')
 
     const working = mount(PunchCard, { props: { today: todayState({ punchedIn: true, openRecord: record, record }), busy: false } })
     expect(working.text()).toContain('Check out')
     expect(working.text()).toContain('Checked in since 09:00')
-    expect(working.text()).toContain('Late by 20 m')
-    expect(working.text()).toContain('left of 8 h')
+    expect(working.text()).toContain('Late 20 m')
+    expect(working.text()).toContain('8 h goal')
   })
 
   it('disables punching when the month is closed', async () => {
     const { default: PunchCard } = await import('./components/PunchCard.vue')
     const wrapper = mount(PunchCard, { props: { today: todayState({ periodClosed: true }), busy: false } })
-    expect(wrapper.text()).toContain('Month closed')
+    expect(wrapper.text()).toContain('HR has closed this month')
     const button = wrapper.findAll('button').find((b) => b.text().includes('Check in'))
     expect(button?.attributes('disabled')).toBeDefined()
   })
@@ -134,6 +138,8 @@ describe('MyAttendancePage', () => {
     expect(wrapper.text()).toContain('Team attendance')
     expect(wrapper.text()).toContain('HR and payroll')
     expect(wrapper.text()).toContain('No correction requests')
+    expect(wrapper.text()).toContain('Paid leave left')
+    expect(wrapper.text()).toContain('No leave requests')
   })
 
   it('shows an error state with a retry when today fails', async () => {

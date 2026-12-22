@@ -26,9 +26,9 @@ export const config = {
     perMinute: toInt(process.env.API_RATE_LIMIT_PER_MINUTE, 1200),
   },
   /**
-   * Approximate location (city, country, network) for the devices listed in Settings → Security, looked up from the
-   * sign-in IP address. This sends that IP address to ipwho.is; set GEOIP_ENABLED=false to keep addresses in-house
-   * (devices then show their IP address only). Off by default in tests.
+   * Location for the devices listed in Settings → Security. The sign-in IP address is sent to ipwho.is, and a browser
+   * location captured at sign-in is sent to OpenStreetMap so it can be named. Set GEOIP_ENABLED=false to keep addresses
+   * and coordinates in-house (sessions then show the IP address and raw coordinates only). Off by default in tests.
    */
   geoip: {
     enabled: process.env.GEOIP_ENABLED ? process.env.GEOIP_ENABLED !== 'false' : process.env.NODE_ENV !== 'test',

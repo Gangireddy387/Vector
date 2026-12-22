@@ -3,9 +3,14 @@ import * as authService from './auth.service.js';
 import * as sessionService from './session.service.js';
 import { logAuthForUser, requestAuditMeta } from '../workspace/workspace-audit.service.js';
 
-export const register = async (req, res) => res.status(201).json(await authService.register(req.body, requestAuditMeta(req)));
-export const login = async (req, res) => res.json(await authService.login(req.body, requestAuditMeta(req)));
-export const verifyMfaLogin = async (req, res) => res.json(await authService.verifyMfaLogin(req.body, requestAuditMeta(req)));
+/** IP, browser, and the location this browser reported for the new session. */
+function signInMeta(req) {
+  return { ...requestAuditMeta(req), location: req.body?.location ?? null };
+}
+
+export const register = async (req, res) => res.status(201).json(await authService.register(req.body, signInMeta(req)));
+export const login = async (req, res) => res.json(await authService.login(req.body, signInMeta(req)));
+export const verifyMfaLogin = async (req, res) => res.json(await authService.verifyMfaLogin(req.body, signInMeta(req)));
 export const me = async (req, res) =>
   res.json(await authService.describeSession(req.user, req.organizationMemberships.find((membership) => membership.organizationId === req.organization?.id), req.organizationMemberships));
 
@@ -14,11 +19,11 @@ export const forgotPassword = async (req, res) => {
   res.json({ message: 'A reset link is on its way.' });
 };
 
-export const resetPassword = async (req, res) => res.json(await authService.resetPassword(req.body, requestAuditMeta(req)));
-export const acceptInvite = async (req, res) => res.json(await authService.acceptInvite(req.body, requestAuditMeta(req)));
+export const resetPassword = async (req, res) => res.json(await authService.resetPassword(req.body, signInMeta(req)));
+export const acceptInvite = async (req, res) => res.json(await authService.acceptInvite(req.body, signInMeta(req)));
 export const acceptInviteQuick = async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(await authService.acceptInviteQuick(req.body, requestAuditMeta(req)));
+  res.json(await authService.acceptInviteQuick(req.body, signInMeta(req)));
 };
 export const updateProfile = async (req, res) => {
   const user = await authService.updateProfile(req.user, req.body);
@@ -36,6 +41,12 @@ export const listSessions = async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(await sessionService.listSessions(req.user, { currentSessionId: req.sessionId, meta: requestAuditMeta(req) }));
 };
+/** Single sign-on creates the session before the browser returns, so the location is attached just after. */
+export const attachSessionLocation = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await sessionService.attachSessionLocation(req.user, req.sessionId, req.body));
+};
+
 export const revokeSession = async (req, res) => {
   const result = await sessionService.revokeSession(req.user, req.params.sessionId, req.sessionId);
   void logAuthForUser(req.user.id, {

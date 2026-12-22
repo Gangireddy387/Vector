@@ -1,5 +1,6 @@
 import { http } from '@/lib/http'
 import type { OrganizationSummary, User, UserPreferences, WorkspaceSettings } from '@/types/models'
+import type { SignInLocation } from './sign-in-location'
 
 /** The signed-in person, the organization they are working in and every organization they can switch to. */
 export interface SessionState {
@@ -28,6 +29,7 @@ export interface RegisterPayload {
   password: string
   organizationName: string
   organizationSlug: string
+  location?: SignInLocation
 }
 
 export interface SlugCheck {
@@ -65,8 +67,9 @@ export const authApi = {
         },
       })
       .then((r) => r.data),
-  login: (payload: { email: string; password: string }) => http.post<LoginResult>('/auth/login', payload).then((r) => r.data),
-  verifyMfaLogin: (payload: { mfaToken: string; code?: string; recoveryCode?: string }) =>
+  login: (payload: { email: string; password: string; location?: SignInLocation }) =>
+    http.post<LoginResult>('/auth/login', payload).then((r) => r.data),
+  verifyMfaLogin: (payload: { mfaToken: string; code?: string; recoveryCode?: string; location?: SignInLocation }) =>
     http.post<Session>('/auth/login/mfa', payload).then((r) => r.data),
   setupMfa: () => http.post<{ secret: string; otpauthUrl: string }>('/auth/me/mfa/setup').then((r) => r.data),
   confirmMfa: (code: string) => http.post<{ recoveryCodes: string[]; user: User }>('/auth/me/mfa/confirm', { code }).then((r) => r.data),
@@ -76,13 +79,13 @@ export const authApi = {
     http.post<{ recoveryCodes: string[] }>('/auth/me/mfa/recovery', payload).then((r) => r.data.recoveryCodes),
   register: (payload: RegisterPayload) => http.post<Session>('/auth/register', payload).then((r) => r.data),
   forgotPassword: (email: string) => http.post<{ message: string }>('/auth/forgot-password', { email }).then((r) => r.data),
-  resetPassword: (payload: { token: string; password: string }) =>
+  resetPassword: (payload: { token: string; password: string; location?: SignInLocation }) =>
     http.post<Session>('/auth/reset-password', payload).then((r) => r.data),
-  acceptInvite: (payload: { token: string; name: string; password: string }) =>
+  acceptInvite: (payload: { token: string; name: string; password: string; location?: SignInLocation }) =>
     http.post<Session>('/auth/accept-invite', payload).then((r) => r.data),
   /** One click from the invitation email: the account is ready, with a temporary password shown once (and emailed). */
-  acceptInviteQuick: (token: string) =>
-    http.post<Session & { temporaryPassword: string }>('/auth/accept-invite/quick', { token }).then((r) => r.data),
+  acceptInviteQuick: (token: string, location?: SignInLocation) =>
+    http.post<Session & { temporaryPassword: string }>('/auth/accept-invite/quick', { token, ...(location ? { location } : {}) }).then((r) => r.data),
   me: () => http.get<SessionState>('/auth/me').then((r) => r.data),
   updateProfile: (changes: ProfileChanges) => http.patch<{ user: User }>('/auth/me', changes).then((r) => r.data.user),
   uploadAvatar: (image: Blob, fileName: string) => {
@@ -102,6 +105,9 @@ export const authApi = {
   revokeOtherSessions: () => http.post<{ token: string }>('/auth/me/sessions/revoke-others').then((r) => r.data),
   /** Signed-in devices. `token` is only present when an older sign-in was upgraded; use it from then on. */
   listSessions: () => http.get<{ sessions: SessionInfo[]; token?: string }>('/auth/me/sessions').then((r) => r.data),
+  /** Saves this device’s location on the current session when sign-in could not send it (single sign-on). */
+  attachSessionLocation: (location: SignInLocation) =>
+    http.post<SessionInfo>('/auth/me/sessions/location', location).then((r) => r.data),
   /** Signs one other device out. */
   revokeSession: (sessionId: string) => http.delete(`/auth/me/sessions/${sessionId}`),
   listApiTokens: () => http.get<{ tokens: ApiTokenInfo[] }>('/auth/me/tokens').then((r) => r.data.tokens),
@@ -142,10 +148,34 @@ export interface SessionInfo {
     label: string | null
     city: string | null
     region: string | null
+    regionCode: string | null
     country: string | null
     countryCode: string | null
+    continent: string | null
+    postal: string | null
+    latitude: number | null
+    longitude: number | null
     timezone: string | null
     isp: string | null
+    networkOrg: string | null
+    asn: string | null
+  } | null
+  /** Browser location captured when this session signed in. */
+  deviceLocation: {
+    status: 'granted' | 'denied' | 'unavailable'
+    label: string | null
+    place: string | null
+    street: string | null
+    locality: string | null
+    city: string | null
+    region: string | null
+    postal: string | null
+    country: string | null
+    countryCode: string | null
+    latitude?: number
+    longitude?: number
+    accuracy: number | null
+    capturedAt: string | null
   } | null
   method: 'password' | 'google' | 'microsoft' | 'oidc' | null
   createdAt: string

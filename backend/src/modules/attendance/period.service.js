@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import * as XLSX from 'xlsx';
-import { AttendancePeriod, AttendanceRecord, AttendanceRegularization, Timesheet, User } from '../../database/models.js';
+import { AttendancePeriod, AttendanceRecord, AttendanceRegularization, LeaveRequest, Timesheet, User } from '../../database/models.js';
 import { ApiError } from '../../shared/errors/api-error.js';
 import { addDaysToDate, localDateTime } from '../../shared/utils/timezone.js';
 import { entryDate, mondayOf, timesheetGaps, weekDates } from '../timesheets/timesheet-rules.js';
@@ -260,15 +260,24 @@ export function payrollDoc(summary, organizationName = 'Organization') {
 export async function listPeriods(req, year) {
   const organizationId = req.organization.id;
   const today = localDateTime(zoneOf(req.user)).date;
-  const [periods, pending] = await Promise.all([
+  const [periods, pending, pendingLeave] = await Promise.all([
     AttendancePeriod.findAll({ where: { organizationId, year }, include: [{ model: User, as: 'closedBy', attributes: USER_SUMMARY_ATTRIBUTES }] }),
     AttendanceRegularization.findAll({ where: { organizationId, status: 'pending', workDate: { [Op.between]: [`${year}-01-01`, `${year}-12-31`] } }, attributes: ['workDate'] }),
+    LeaveRequest.findAll({
+      where: { organizationId, status: 'pending', startDate: { [Op.lte]: `${year}-12-31` }, endDate: { [Op.gte]: `${year}-01-01` } },
+      attributes: ['workingDates'],
+    }),
   ]);
   const periodByMonth = new Map(periods.map((period) => [period.month, period]));
   const pendingByMonth = new Map();
   pending.forEach((row) => {
     const month = Number(row.workDate.slice(5, 7));
     pendingByMonth.set(month, (pendingByMonth.get(month) ?? 0) + 1);
+  });
+  const pendingLeaveByMonth = new Map();
+  pendingLeave.forEach((row) => {
+    const months = new Set((row.workingDates ?? []).filter((date) => date.startsWith(`${year}-`)).map((date) => Number(date.slice(5, 7))));
+    months.forEach((month) => pendingLeaveByMonth.set(month, (pendingLeaveByMonth.get(month) ?? 0) + 1));
   });
   return Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
@@ -283,6 +292,7 @@ export async function listPeriods(req, year) {
       summary: period?.summary ?? null,
       ended: end < today,
       pendingRegularizations: pendingByMonth.get(month) ?? 0,
+      pendingLeaveRequests: pendingLeaveByMonth.get(month) ?? 0,
     };
   });
 }
@@ -293,8 +303,20 @@ export async function closePeriod(req, { year, month }) {
   const { end } = monthDates(year, month);
   if (end >= localDateTime(zoneOf(req.user)).date) throw ApiError.conflict('A month can only be closed after it has ended');
   if (await AttendancePeriod.findOne({ where: { organizationId, year, month } })) throw ApiError.conflict('This month is already closed');
-  const pending = await AttendanceRegularization.count({ where: { organizationId, status: 'pending', workDate: { [Op.between]: [`${year}-${String(month).padStart(2, '0')}-01`, end] } } });
+  const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
+  const pending = await AttendanceRegularization.count({ where: { organizationId, status: 'pending', workDate: { [Op.between]: [monthStart, end] } } });
   if (pending) throw new ApiError(409, `${pending} correction request${pending > 1 ? 's are' : ' is'} still waiting. Decide them before closing.`, { code: 'pending_requests', pending });
+  const pendingLeave = await LeaveRequest.findAll({
+    where: { organizationId, status: 'pending', startDate: { [Op.lte]: end }, endDate: { [Op.gte]: monthStart } },
+    attributes: ['workingDates'],
+  });
+  const leaveWaiting = pendingLeave.filter((row) => (row.workingDates ?? []).some((date) => date >= monthStart && date <= end)).length;
+  if (leaveWaiting) {
+    throw new ApiError(409, `${leaveWaiting} leave request${leaveWaiting > 1 ? 's are' : ' is'} still waiting. Decide them before closing.`, {
+      code: 'pending_leave',
+      pending: leaveWaiting,
+    });
+  }
 
   const key = `${year}-${String(month).padStart(2, '0')}`;
   const summary = await payrollSummary(organizationId, key);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, LogOut, Monitor, Smartphone, Tablet } from 'lucide-vue-next'
+import { ChevronDown, ExternalLink, LogOut, MapPin, Monitor, Smartphone, Tablet } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { useAuthStore } from '@/modules/auth/auth.store'
 const auth = useAuthStore()
 const confirm = useConfirm()
 const sessions = ref<SessionInfo[] | null>(null)
+const loadError = ref('')
 const busyId = ref<string | null>(null)
 const openId = ref<string | null>(null)
 const isSigningOutOthers = ref(false)
@@ -22,53 +23,52 @@ const isSigningOutOthers = ref(false)
 const others = computed(() => (sessions.value ?? []).filter((session) => !session.current))
 
 const METHOD_LABEL: Record<string, string> = { password: 'Password', google: 'Google', microsoft: 'Microsoft', oidc: 'Single sign-on' }
-const SYSTEM_IP_HINT = {
-  loopback: 'this computer',
-  private: 'local network',
-  public: 'internet',
-} as const
 
 const iconFor = (session: SessionInfo) =>
   session.deviceType === 'mobile' ? Smartphone : session.deviceType === 'tablet' ? Tablet : Monitor
 
-/** 🇮🇳 from "IN" — regional-indicator letters; shows nothing where the system has no flag fonts. */
-const flag = (code?: string | null) =>
-  code && /^[A-Za-z]{2}$/.test(code) ? String.fromCodePoint(...[...code.toUpperCase()].map((letter) => 127397 + letter.charCodeAt(0))) : ''
+const uniqueJoin = (parts: Array<string | null | undefined>) =>
+  parts.filter((part): part is string => Boolean(part)).filter((part, index, all) => part !== all[index - 1]).join(', ')
 
-const nameAndVersion = (item: { name: string; version: string | null } | null) =>
-  item ? [item.name, item.version].filter(Boolean).join(' ') : null
+/** Place a person can recognise: area, city and region, or the network city when the device did not share a location. */
+function place(session: SessionInfo) {
+  const device = session.deviceLocation
+  if (device?.status === 'granted') {
+    const line = uniqueJoin([device.locality || device.street, device.city, device.region])
+    if (line) return line
+    if (device.city || device.region) return uniqueJoin([device.city, device.region, device.country])
+  }
+  return session.location?.label || null
+}
 
-const hasLocation = (session: SessionInfo) => Boolean(session.location?.label)
+function mapLink(session: SessionInfo) {
+  const device = session.deviceLocation
+  if (device?.status !== 'granted' || device.latitude == null || device.longitude == null) return null
+  return `https://www.google.com/maps/search/?api=1&query=${device.latitude},${device.longitude}`
+}
 
-function details(session: SessionInfo) {
-  const location = session.location
-  return [
-    { label: 'Approximate location', value: location?.label ? `${flag(location.countryCode)} ${location.label}`.trim() : null },
-    { label: 'Public IP', value: session.publicIp, mono: true },
-    {
-      label: 'System IP',
-      value: session.systemIp,
-      hint: session.viaLoopback ? 'this computer, local network' : session.systemIpKind ? SYSTEM_IP_HINT[session.systemIpKind] : null,
-      mono: true,
-    },
-    ...(session.connectedVia ? [{ label: 'Connected via', value: session.connectedVia, hint: 'localhost', mono: true }] : []),
-    { label: 'Network provider', value: location?.isp },
-    { label: 'Time zone', value: location?.timezone },
-    { label: 'Browser', value: nameAndVersion(session.browser ? { name: session.browser.name, version: session.browser.version } : null) },
-    { label: 'Operating system', value: nameAndVersion(session.os) },
-    { label: 'Device type', value: session.deviceType === 'unknown' ? null : session.deviceType[0].toUpperCase() + session.deviceType.slice(1) },
-    { label: 'Signed in with', value: session.method ? (METHOD_LABEL[session.method] ?? session.method) : null },
+type Fact = { label: string; value: string; mono?: boolean }
+
+function sessionFacts(session: SessionInfo): Fact[] {
+  const rows: Array<Fact | null> = [
+    place(session) ? { label: 'Location', value: place(session)! } : null,
+    session.publicIp || session.systemIp ? { label: 'IP address', value: session.publicIp ?? session.systemIp!, mono: true } : null,
+    session.location?.isp ? { label: 'Network', value: session.location.isp } : null,
+    session.method ? { label: 'Signed in with', value: METHOD_LABEL[session.method] ?? session.method } : null,
     { label: 'Signed in', value: formatDateTime(session.createdAt) },
     { label: 'Last active', value: session.current ? 'Now' : formatDateTime(session.lastActiveAt) },
   ]
+  return rows.filter((row): row is Fact => Boolean(row?.value))
 }
 
 async function load() {
+  loadError.value = ''
   try {
     sessions.value = await auth.listSessions()
   } catch (error) {
     sessions.value = []
-    toast.error(getErrorMessage(error))
+    loadError.value = getErrorMessage(error)
+    toast.error(loadError.value)
   }
 }
 
@@ -78,7 +78,7 @@ const toggle = (id: string) => (openId.value = openId.value === id ? null : id)
 
 /** What a person can recognise a device by when asked to confirm. */
 const describe = (session: SessionInfo) =>
-  [session.device, session.location?.label, session.publicIp ?? session.systemIp].filter(Boolean).join(' · ')
+  [session.device, place(session), session.publicIp ?? session.systemIp].filter(Boolean).join(' · ')
 
 async function signOut(session: SessionInfo) {
   const ok = await confirm({
@@ -132,14 +132,18 @@ async function signOutOthers() {
     </CardHeader>
     <CardContent class="space-y-3">
       <div v-if="sessions === null" class="space-y-2">
-        <Skeleton class="h-14 w-full rounded-xl" />
-        <Skeleton class="h-14 w-full rounded-xl" />
+        <Skeleton class="h-16 w-full rounded-xl" />
+        <Skeleton class="h-16 w-full rounded-xl" />
+      </div>
+      <div v-else-if="loadError" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 px-3.5 py-3">
+        <p class="text-sm text-muted-foreground">{{ loadError }}</p>
+        <Button size="sm" variant="outline" @click="load">Try again</Button>
       </div>
       <p v-else-if="!sessions.length" class="text-sm text-muted-foreground">No active sessions found.</p>
       <ul v-else class="divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70">
         <li v-for="session in sessions" :key="session.id">
-          <div class="flex flex-wrap items-center gap-3 px-3.5 py-3">
-            <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <div class="flex items-start gap-3 px-3.5 py-3">
+            <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <component :is="iconFor(session)" class="size-4" />
             </span>
             <button
@@ -158,14 +162,13 @@ async function signOutOthers() {
                   This device
                 </span>
               </span>
-              <span class="mt-0.5 block text-xs text-muted-foreground">
-                <template v-if="hasLocation(session)">
-                  {{ flag(session.location?.countryCode) }} {{ session.location?.label }}
-                </template>
-                <template v-else>Location unavailable</template>
-                · <span class="font-mono">{{ session.publicIp ?? session.systemIp ?? 'IP unknown' }}</span>
+              <span class="mt-1 flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
+                <MapPin class="mt-0.5 size-3.5 shrink-0" />
+                <span class="min-w-0 break-words">{{ place(session) || 'Location unavailable' }}</span>
               </span>
               <span class="mt-0.5 block text-xs text-muted-foreground">
+                <span class="font-mono">{{ session.publicIp ?? session.systemIp ?? 'IP unknown' }}</span>
+                ·
                 <template v-if="session.current">Active now</template>
                 <template v-else>
                   Last active
@@ -175,43 +178,41 @@ async function signOutOthers() {
                 <time :datetime="session.createdAt" :title="formatDateTime(session.createdAt)">{{ timeAgo(session.createdAt) }}</time>
               </span>
             </button>
-            <Button size="sm" variant="ghost" :aria-label="`Details for ${session.device}`" @click="toggle(session.id)">
-              Details <ChevronDown class="transition-transform" :class="openId === session.id && 'rotate-180'" />
-            </Button>
-            <Button v-if="!session.current" size="sm" variant="ghost" :loading="busyId === session.id" @click="signOut(session)">
-              <LogOut /> Sign out
-            </Button>
+            <div class="flex shrink-0 items-center gap-1">
+              <Button size="sm" variant="ghost" :aria-label="`Details for ${session.device}`" @click="toggle(session.id)">
+                Details <ChevronDown class="transition-transform" :class="openId === session.id && 'rotate-180'" />
+              </Button>
+              <Button v-if="!session.current" size="sm" variant="ghost" :loading="busyId === session.id" @click="signOut(session)">
+                <LogOut /> Sign out
+              </Button>
+            </div>
           </div>
 
-          <dl
+          <div
             v-if="openId === session.id"
             :id="`session-${session.id}`"
-            class="grid gap-x-6 gap-y-2.5 border-t border-border/60 bg-muted/20 px-3.5 py-3 text-xs sm:grid-cols-2"
+            class="border-t border-border/60 bg-muted/20 px-3.5 py-3"
           >
-            <template v-for="row in details(session)" :key="row.label">
-              <div class="min-w-0">
+            <dl class="grid gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
+              <div v-for="row in sessionFacts(session)" :key="row.label" class="min-w-0">
                 <dt class="text-muted-foreground">{{ row.label }}</dt>
                 <dd class="mt-0.5 break-words font-medium" :class="row.mono && 'font-mono'">
-                  <template v-if="row.value">
-                    {{ row.value }}
-                    <span v-if="row.hint" class="font-sans font-normal text-muted-foreground">({{ row.hint }})</span>
-                  </template>
-                  <span v-else class="font-sans font-normal text-muted-foreground">Not available</span>
+                  {{ row.value }}
+                  <a
+                    v-if="row.label === 'Location' && mapLink(session)"
+                    :href="mapLink(session)!"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="ml-2 inline-flex items-center gap-1 font-sans font-medium text-primary hover:underline"
+                  >
+                    Google Maps <ExternalLink class="size-3" />
+                  </a>
                 </dd>
               </div>
-            </template>
-            <div v-if="session.userAgent" class="min-w-0 sm:col-span-2">
-              <dt class="text-muted-foreground">Browser string</dt>
-              <dd class="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">{{ session.userAgent }}</dd>
-            </div>
-          </dl>
+            </dl>
+          </div>
         </li>
       </ul>
-
-      <p class="text-xs text-muted-foreground">
-        Location is approximate. It comes from the public IP address, so it shows where the network is, not the exact device.
-        On a local network or this computer the public IP is the address your internet connection uses.
-      </p>
 
       <Button v-if="others.length" variant="outline" :loading="isSigningOutOthers" @click="signOutOthers">
         Sign out all other devices

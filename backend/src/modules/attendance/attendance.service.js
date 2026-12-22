@@ -4,6 +4,7 @@ import {
   AttendanceRecord,
   AttendanceRegularization,
   HrSetting,
+  LeaveRequest,
   OrgHoliday,
   OrganizationMember,
 } from '../../database/models.js';
@@ -196,19 +197,32 @@ export async function buildMonth({ organizationId, user, employedFrom, month, se
   const { year, month: monthNumber } = parseMonth(month);
   const { start, end, dates } = monthDates(year, monthNumber);
   const today = localDateTime(zoneOf(user), now).date;
-  const [records, holidays, period, pending] = await Promise.all([
+  const [records, holidays, period, pending, pendingLeave] = await Promise.all([
     AttendanceRecord.findAll({ where: { userId: user.id, workDate: { [Op.between]: [start, end] } } }),
     holidayMap(organizationId, start, end),
     AttendancePeriod.findOne({ where: { organizationId, year, month: monthNumber } }),
     AttendanceRegularization.findAll({ where: { userId: user.id, status: 'pending', workDate: { [Op.between]: [start, end] } }, attributes: ['workDate'] }),
+    LeaveRequest.findAll({
+      where: { userId: user.id, status: 'pending', startDate: { [Op.lte]: end }, endDate: { [Op.gte]: start } },
+      attributes: ['workingDates'],
+    }),
   ]);
   const byDate = new Map(records.map((record) => [record.workDate, record]));
   const pendingDates = new Set(pending.map((row) => row.workDate));
+  const pendingLeaveDates = new Set(pendingLeave.flatMap((row) => row.workingDates ?? []));
   const days = dates.map((date) => {
     const record = byDate.get(date) ?? null;
     const holiday = holidays.get(date) ?? null;
     const status = deriveDayStatus({ date, today, record, holiday, settings, employedFrom });
-    return { date, weekday: new Date(`${date}T12:00:00Z`).getUTCDay(), status, holiday, record, pendingRegularization: pendingDates.has(date) };
+    return {
+      date,
+      weekday: new Date(`${date}T12:00:00Z`).getUTCDay(),
+      status,
+      holiday,
+      record,
+      pendingRegularization: pendingDates.has(date),
+      pendingLeave: pendingLeaveDates.has(date),
+    };
   });
   return { month, start, end, today, days, summary: summarizeDays(days), periodClosed: Boolean(period), closedAt: period?.closedAt ?? null };
 }
@@ -238,13 +252,20 @@ export async function getDaily(req, { date, search }) {
     const needle = search.toLowerCase();
     members = members.filter(({ user }) => user.name.toLowerCase().includes(needle) || user.email.toLowerCase().includes(needle));
   }
-  const [records, holidays, pending] = await Promise.all([
+  const [records, holidays, pending, pendingLeave] = await Promise.all([
     AttendanceRecord.findAll({ where: { organizationId, workDate: date, userId: members.map(({ user }) => user.id) } }),
     holidayMap(organizationId, date, date),
     AttendanceRegularization.findAll({ where: { organizationId, status: 'pending', workDate: date }, attributes: ['userId'] }),
+    LeaveRequest.findAll({
+      where: { organizationId, status: 'pending', startDate: { [Op.lte]: date }, endDate: { [Op.gte]: date } },
+      attributes: ['userId', 'workingDates'],
+    }),
   ]);
   const byUser = new Map(records.map((record) => [record.userId, record]));
   const pendingUsers = new Set(pending.map((row) => row.userId));
+  const pendingLeaveUsers = new Set(
+    pendingLeave.filter((row) => (row.workingDates ?? []).includes(date)).map((row) => row.userId),
+  );
   const holiday = holidays.get(date) ?? null;
   const counts = {};
   const rows = members.map(({ user, employedFrom }) => {
@@ -258,6 +279,7 @@ export async function getDaily(req, { date, search }) {
       status,
       record: serializeRecord(record, { includeTelemetry: isOrgAdmin(req) }),
       pendingRegularization: pendingUsers.has(user.id),
+      pendingLeave: pendingLeaveUsers.has(user.id),
     };
   });
   return { date, rows, counts, holiday, scope: scope.all ? 'all' : 'team' };

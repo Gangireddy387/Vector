@@ -7,6 +7,7 @@ import {
   DEFAULT_HR_SETTINGS,
   deriveDayStatus,
   evaluateDay,
+  leaveWorkingDates,
   monthDates,
   resolveHrSettings,
   summarizeDays,
@@ -86,6 +87,18 @@ describe('resolveHrSettings', () => {
     assert.equal(resolveHrSettings(null).fullDayMinutes, 480);
     assert.equal(resolveHrSettings({ fullDayMinutes: 420, shiftStart: null }).shiftStart, '09:00');
     assert.equal(resolveHrSettings({ fullDayMinutes: 420 }).fullDayMinutes, 420);
+    assert.equal(resolveHrSettings(null).annualPaidLeaveDays, 18);
+  });
+});
+
+describe('leaveWorkingDates', () => {
+  it('skips weekly offs and mandatory holidays, and keeps optional holidays', () => {
+    const holidays = new Map([
+      ['2026-12-25', { isOptional: false }],
+      ['2026-12-24', { isOptional: true }],
+    ]);
+    // 2026-12-24 Thursday through 2026-12-28 Monday: Fri holiday optional counts, weekend skipped, Christmas skipped.
+    assert.deepEqual(leaveWorkingDates('2026-12-24', '2026-12-28', settings, holidays), ['2026-12-24', '2026-12-28']);
   });
 });
 

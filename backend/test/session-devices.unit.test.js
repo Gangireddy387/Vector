@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { config } from '../src/config/index.js';
-import { ipKind, lookupLocation, normalizeIp, resetGeoipCache } from '../src/modules/auth/geoip.service.js';
+import { ipKind, lookupLocation, normalizeIp, resetGeoipCache, reverseGeocode } from '../src/modules/auth/geoip.service.js';
 import { thisComputerAddresses, thisComputerIp } from '../src/modules/auth/local-network.js';
 import { describeDevice, parseUserAgent } from '../src/modules/auth/user-agent.js';
 
@@ -141,8 +141,13 @@ describe('lookupLocation', () => {
     region: 'Telangana',
     country: 'India',
     country_code: 'IN',
+    continent: 'Asia',
+    postal: '500001',
+    region_code: 'TG',
+    latitude: 17.385,
+    longitude: 78.4867,
     timezone: { id: 'Asia/Kolkata' },
-    connection: { isp: 'Example Broadband', org: 'Example Org' },
+    connection: { asn: 55836, isp: 'Example Broadband', org: 'Example Org' },
   };
 
   it('returns city, country, time zone and network', async () => {
@@ -151,10 +156,17 @@ describe('lookupLocation', () => {
       ip: '203.0.113.9',
       city: 'Hyderabad',
       region: 'Telangana',
+      regionCode: 'TG',
       country: 'India',
       countryCode: 'IN',
+      continent: 'Asia',
+      postal: '500001',
+      latitude: 17.385,
+      longitude: 78.4867,
       timezone: 'Asia/Kolkata',
       isp: 'Example Broadband',
+      networkOrg: 'Example Org',
+      asn: '55836',
     });
     assert.match(calls[0], /ipwho\.is\/203\.0\.113\.9$/);
   });
@@ -189,5 +201,67 @@ describe('lookupLocation', () => {
     answer(HYDERABAD);
     assert.equal(await lookupLocation('203.0.113.9'), null);
     assert.equal(calls.length, 0, 'no address leaves the server');
+  });
+});
+
+describe('reverseGeocode', () => {
+  const realFetch = globalThis.fetch;
+  const wasEnabled = config.geoip.enabled;
+  let calls;
+
+  beforeEach(() => {
+    resetGeoipCache();
+    config.geoip.enabled = true;
+    calls = [];
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    config.geoip.enabled = wasEnabled;
+    resetGeoipCache();
+  });
+
+  it('names a street, area, city and country', async () => {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url: String(url), agent: options?.headers?.['User-Agent'] });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          display_name: 'Road Number 1, Banjara Hills, Hyderabad, Telangana, 500034, India',
+          address: {
+            house_number: '8',
+            road: 'Road Number 1',
+            suburb: 'Banjara Hills',
+            city: 'Hyderabad',
+            state: 'Telangana',
+            postcode: '500034',
+            country: 'India',
+            country_code: 'in',
+          },
+        }),
+      };
+    };
+    assert.deepEqual(await reverseGeocode(17.4156, 78.4347), {
+      place: 'Road Number 1, Banjara Hills, Hyderabad, Telangana, 500034, India',
+      street: '8 Road Number 1',
+      locality: 'Banjara Hills',
+      city: 'Hyderabad',
+      region: 'Telangana',
+      postal: '500034',
+      country: 'India',
+      countryCode: 'IN',
+    });
+    assert.match(calls[0].url, /nominatim\.openstreetmap\.org\/reverse/);
+    assert.equal(calls[0].agent, 'Vector session location');
+  });
+
+  it('does nothing when switched off', async () => {
+    config.geoip.enabled = false;
+    globalThis.fetch = async () => {
+      calls.push('called');
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    assert.equal(await reverseGeocode(17.4156, 78.4347), null);
+    assert.equal(calls.length, 0);
   });
 });

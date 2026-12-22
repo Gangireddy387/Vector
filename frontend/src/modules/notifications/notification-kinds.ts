@@ -51,6 +51,8 @@ const KINDS: Record<string, KindStyle> = {
   workday_nudge: { label: 'Workday', icon: Sunrise, tone: 'bg-primary/15 text-primary' },
   plan_upgrade_request: { label: 'Plan request', icon: Rocket, tone: 'bg-brand/15 text-brand' },
   intake_pending: { label: 'Request to review', icon: ClipboardPenLine, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  attendance_leave: { label: 'Leave', icon: ClipboardPenLine, tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  attendance_regularization: { label: 'Attendance', icon: ClipboardPenLine, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
 }
 const FALLBACK: KindStyle = { label: 'Update', icon: Bell, tone: 'bg-primary/10 text-primary' }
 
@@ -80,6 +82,8 @@ export const INBOX_FILTERS: Array<{ value: InboxFilter; label: string; icon: Com
       'meeting_cancelled',
       'plan_upgrade_request',
       'intake_pending',
+      'attendance_leave',
+      'attendance_regularization',
     ],
   },
   {

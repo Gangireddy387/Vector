@@ -106,7 +106,9 @@ const statusSummary = computed(() => {
     case 'unclosed':
       return `Checked in at ${timeInZone(record.value?.checkInAt, props.today.timeZone)} (missed check-out)`
     case 'marked':
-      return `HR marked today as ${record.value?.status ? STATUS_META[record.value.status].label.toLowerCase() : 'recorded'}`
+      return record.value?.source === 'leave'
+        ? `You are on ${record.value?.status === 'unpaid_leave' ? 'unpaid leave' : 'leave'} today`
+        : `HR marked today as ${record.value?.status ? STATUS_META[record.value.status].label.toLowerCase() : 'recorded'}`
     default:
       return `Shift starts at ${rules.value.shiftStart} · ${formatMinutes(rules.value.fullDayMinutes)} goal`
   }

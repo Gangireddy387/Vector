@@ -31,6 +31,7 @@ function describe(day: CalendarDay) {
   if (day.record?.checkInAt) parts.push(timeRange(day.record.checkInAt, day.record.checkOutAt, props.timeZone))
   if (day.record && day.record.lateMinutes > 0) parts.push('late')
   if (day.pendingRegularization) parts.push('correction request pending')
+  if (day.pendingLeave) parts.push('leave request pending')
   return parts.join(', ')
 }
 
@@ -93,6 +94,10 @@ const SHORT: Partial<Record<DayStatus, string>> = {
           <span v-if="day.pendingRegularization" class="flex items-center text-amber-600 dark:text-warning" title="Correction request pending">
             <Clock3 class="size-3.5" />
             <span class="sr-only">Correction request pending</span>
+          </span>
+          <span v-else-if="day.pendingLeave" class="flex items-center text-sky-600 dark:text-sky-400" title="Leave request pending">
+            <Clock3 class="size-3.5" />
+            <span class="sr-only">Leave request pending</span>
           </span>
           <component
             :is="holidayVisualFor(day.holiday.name).icon"

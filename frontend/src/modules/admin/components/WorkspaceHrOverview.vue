@@ -35,9 +35,9 @@ const ACTIONS = [
     footnoteIcon: MapPin,
   },
   {
-    title: 'Late arrival & correction requests',
-    description: 'Approve or reject late arrival reasons (auto-adds late hours with notes to timesheets) and time corrections.',
-    to: '/attendance/team?tab=requests',
+    title: 'Late arrival, leave & correction requests',
+    description: 'Approve late arrival reasons, leave, and time corrections. Approved leave is written onto attendance for payroll.',
+    to: '/attendance/team?tab=leave',
     icon: ClipboardCheck,
     iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
     badge: 'Org Admin & HR',
@@ -83,8 +83,8 @@ const PERMISSIONS = [
   { action: 'Self-approve own late arrival request', admin: true, hr: false, lead: false, member: false },
   { action: "Approve / reject team's late arrival requests & add to timesheet", admin: true, hr: true, lead: false, member: false },
   { action: 'Manage shift rules, holidays, payroll close & exports', admin: true, hr: true, lead: false, member: false },
-  { action: 'Review team timesheets & time correction requests', admin: true, hr: true, lead: true, member: false },
-  { action: 'Punch in/out, submit late reasons & weekly timesheets', admin: true, hr: true, lead: true, member: true },
+  { action: 'Review team timesheets, leave & time correction requests', admin: true, hr: true, lead: true, member: false },
+  { action: 'Punch in/out, ask for leave, submit late reasons & weekly timesheets', admin: true, hr: true, lead: true, member: true },
 ]
 </script>
 

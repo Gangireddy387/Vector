@@ -80,6 +80,7 @@ import {
   AttendanceRecord,
   AttendanceRegularization,
   HrSetting,
+  LeaveRequest,
   OrgHoliday,
 } from '../modules/attendance/attendance.model.js';
 import { Timesheet } from '../modules/timesheets/timesheet.model.js';
@@ -431,6 +432,10 @@ Organization.hasMany(AttendanceRegularization, { as: 'regularizations', foreignK
 AttendanceRegularization.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
 AttendanceRegularization.belongsTo(User, { as: 'user', foreignKey: 'userId', ...cascade });
 AttendanceRegularization.belongsTo(User, { as: 'reviewedBy', foreignKey: 'reviewedById', onDelete: 'SET NULL' });
+Organization.hasMany(LeaveRequest, { as: 'leaveRequests', foreignKey: 'organizationId', ...cascade });
+LeaveRequest.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+LeaveRequest.belongsTo(User, { as: 'user', foreignKey: 'userId', ...cascade });
+LeaveRequest.belongsTo(User, { as: 'reviewedBy', foreignKey: 'reviewedById', onDelete: 'SET NULL' });
 Organization.hasMany(AttendancePeriod, { as: 'attendancePeriods', foreignKey: 'organizationId', ...cascade });
 AttendancePeriod.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
 AttendancePeriod.belongsTo(User, { as: 'closedBy', foreignKey: 'closedById', onDelete: 'SET NULL' });
@@ -472,6 +477,7 @@ export {
   OrgHoliday,
   AttendanceRecord,
   AttendanceRegularization,
+  LeaveRequest,
   AttendancePeriod,
   Timesheet,
   WorkTimer,
