@@ -295,6 +295,8 @@ export async function deleteDepartment(organizationId, departmentId) {
     const projectIds = (await Project.findAll({ where: { organizationId, teamId: teamIds }, attributes: ['id'], raw: true })).map((project) => project.id);
     await keepTeamAccess(projectIds);
     await Project.update({ teamId: null }, { where: { organizationId, teamId: teamIds } });
+    const { deleteDrawsForTeam } = await import('../secret-santa/secret-santa.service.js');
+    for (const teamId of teamIds) await deleteDrawsForTeam(teamId);
   }
   await department.destroy();
 }
@@ -345,6 +347,8 @@ export async function deleteTeam(organizationId, teamId) {
   const team = await findTeam(organizationId, teamId);
   await keepTeamAccess(await teamProjectIds(team.id));
   await Project.update({ teamId: null }, { where: { organizationId, teamId: team.id } });
+  const { deleteDrawsForTeam } = await import('../secret-santa/secret-santa.service.js');
+  await deleteDrawsForTeam(team.id);
   await team.destroy();
 }
 

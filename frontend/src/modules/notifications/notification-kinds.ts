@@ -2,6 +2,7 @@ import {
   AlarmClock,
   AtSign,
   Bell,
+  Gift,
   CircleAlert,
   CircleCheck,
   ClipboardPenLine,
@@ -53,6 +54,7 @@ const KINDS: Record<string, KindStyle> = {
   intake_pending: { label: 'Request to review', icon: ClipboardPenLine, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
   attendance_leave: { label: 'Leave', icon: ClipboardPenLine, tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
   attendance_regularization: { label: 'Attendance', icon: ClipboardPenLine, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  secret_santa: { label: 'Secret Santa', icon: Gift, tone: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
 }
 const FALLBACK: KindStyle = { label: 'Update', icon: Bell, tone: 'bg-primary/10 text-primary' }
 

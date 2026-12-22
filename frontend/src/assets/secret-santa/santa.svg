@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" fill="none">
+  <circle cx="180" cy="186" r="150" fill="#1a3326"/>
+  <circle cx="180" cy="186" r="132" fill="#234833"/>
+  <ellipse cx="180" cy="328" rx="92" ry="16" fill="#0d1c14" opacity=".5"/>
+
+  <path d="M78 236c10-62 44-104 102-104s92 42 102 104c-26 24-62 38-102 38s-76-14-102-38Z" fill="#d21f2d"/>
+  <path d="M96 238c14-24 30-38 50-44 8 34 24 56 34 64-32 6-60-4-84-20Z" fill="#b41624"/>
+  <path d="M264 238c-14-24-30-38-50-44-8 34-24 56-34 64 32 6 60-4 84-20Z" fill="#b41624"/>
+  <path d="M128 176c12 28 30 46 52 52 22-6 40-24 52-52-14 10-32 16-52 16s-38-6-52-16Z" fill="#f6f1e8"/>
+
+  <circle cx="180" cy="138" r="62" fill="#f4c9a6"/>
+  <ellipse cx="180" cy="176" rx="46" ry="34" fill="#f7f3ec"/>
+  <path d="M138 168c10 30 26 48 42 48s32-18 42-48c-12 12-26 18-42 18s-30-6-42-18Z" fill="#f7f3ec"/>
+  <path d="M146 186c8 16 18 24 34 24s26-8 34-24c-10 6-20 10-34 10s-24-4-34-10Z" fill="#efe4d4"/>
+
+  <path d="M118 132c8-42 34-68 62-68 30 0 56 28 62 70-12-14-30-22-62-22s-50 8-62 20Z" fill="#f7f3ec"/>
+  <path d="M116 124c6-36 30-66 64-66 24 0 44 12 56 32-20-8-42-6-60 6-18-16-40-12-60 28Z" fill="#d21f2d"/>
+  <path d="M116 124c18-8 40-10 58-2-8-18-24-28-42-28-10 0-18 10-16 30Z" fill="#b41624"/>
+  <circle cx="246" cy="78" r="18" fill="#f7f3ec"/>
+
+  <circle cx="158" cy="136" r="6.5" fill="#2b2118"/>
+  <circle cx="202" cy="136" r="6.5" fill="#2b2118"/>
+  <circle cx="160" cy="134" r="2" fill="#fff"/>
+  <circle cx="204" cy="134" r="2" fill="#fff"/>
+  <path d="M168 154c6 8 18 8 24 0" stroke="#c47b64" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="142" cy="150" r="8" fill="#e39a86" opacity=".65"/>
+  <circle cx="218" cy="150" r="8" fill="#e39a86" opacity=".65"/>
+
+  <path d="M92 228c22 12 42 8 58-8" stroke="#f6f1e8" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="84" cy="232" r="16" fill="#f6f1e8"/>
+
+  <rect x="214" y="214" width="92" height="74" rx="10" fill="#f0c56a"/>
+  <rect x="214" y="214" width="92" height="22" rx="8" fill="#ddb056"/>
+  <rect x="254" y="214" width="12" height="74" fill="#d21f2d"/>
+  <path d="M260 214c-18-20-36-12-30 4 10 2 20 0 30-4Zm0 0c18-20 36-12 30 4-10 2-20 0-30-4Z" fill="#d21f2d"/>
+  <circle cx="260" cy="214" r="7" fill="#9f1239"/>
+</svg>

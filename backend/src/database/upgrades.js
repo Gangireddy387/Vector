@@ -165,6 +165,8 @@ const ADDED_COLUMNS = [
   { table: 'user_sessions', column: 'device_place_checked_at', definition: { type: DataTypes.DATE, allowNull: true } },
   { table: 'organizations', column: 'people_label', definition: { type: DataTypes.STRING(24), allowNull: false, defaultValue: 'People' } },
   { table: 'hr_settings', column: 'annual_paid_leave_days', definition: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 18 } },
+  { table: 'secret_santa_games', column: 'email_members', definition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false } },
+  { table: 'secret_santa_participants', column: 'confirmed_at', definition: { type: DataTypes.DATE, allowNull: true } },
 ];
 
 /** Single-column unique constraints that became scoped to an organization. */

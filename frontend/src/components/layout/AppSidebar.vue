@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useStorage } from '@vueuse/core'
-import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, Users, UsersRound, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, Gift, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, Users, UsersRound, Video } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
@@ -174,6 +174,14 @@ const workspaceLinks = computed(() => [
     show: canManageStructure.value,
     locked: false,
     to: { name: 'departments' } as const,
+  },
+  {
+    name: 'secret-santa',
+    label: 'Secret Santa',
+    icon: Gift,
+    show: true,
+    locked: false,
+    to: { name: 'secret-santa' } as const,
   },
   {
     name: 'my-team',

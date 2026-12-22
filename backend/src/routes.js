@@ -18,6 +18,7 @@ import { publicChatFileRoutes } from './modules/chat/chat.files.js';
 import commentRoutes from './modules/comments/comment.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import departmentRoutes from './modules/departments/department.routes.js';
+import secretSantaRoutes from './modules/secret-santa/secret-santa.routes.js';
 import issueRoutes from './modules/issues/issue.routes.js';
 import labelRoutes from './modules/labels/label.routes.js';
 import componentRoutes from './modules/components/component.routes.js';
@@ -116,6 +117,7 @@ export function createApiRouter() {
   router.use('/users', userRoutes);
   [
     departmentRoutes,
+    secretSantaRoutes,
     dashboardRoutes,
     searchRoutes,
     projectRoutes,

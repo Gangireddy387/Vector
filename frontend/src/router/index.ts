@@ -18,6 +18,7 @@ import { portfolioRoutes } from '@/modules/portfolio/portfolio.routes'
 import { wikiRoutes } from '@/modules/wiki/wiki.routes'
 import { planRoutes } from '@/modules/plan/plan.routes'
 import { departmentRoutes } from '@/modules/departments/departments.routes'
+import { secretSantaRoutes } from '@/modules/secret-santa/secret-santa.routes'
 import { issueRoutes, projectIssueRoutes } from '@/modules/issues/issues.routes'
 import { legalRoutes } from '@/modules/legal/legal.routes'
 import { marketingRoutes } from '@/modules/marketing/marketing.routes'
@@ -145,6 +146,7 @@ const routes: RouteRecordRaw[] = [
       ...helpRoutes,
       ...adminRoutes,
       ...departmentRoutes,
+      ...secretSantaRoutes,
       ...goalRoutes,
       ...attendanceRoutes,
       ...timesheetRoutes,

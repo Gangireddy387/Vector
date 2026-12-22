@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Users, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, Gift, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Users, Video } from 'lucide-vue-next'
 import { computed } from 'vue'
 import PageFrame from '@/components/common/PageFrame.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
@@ -51,6 +51,7 @@ const LINKS = computed(() => [
     ? [{ to: { name: 'workspace-admin', query: { tab: 'people' } }, label: peopleLabel.value, icon: Users }]
     : []),
   { to: { name: 'departments' }, label: 'Departments', icon: Building2 },
+  { to: { name: 'secret-santa' }, label: 'Secret Santa', icon: Gift },
   teaser('calendar', auth.hasFeature('calendar'), 'calendar', 'Calendar', CalendarDays),
   ...(auth.hasFeature('chat') && projects.joinedProjects.some((project) => project.myRole === 'admin' || project.leadId === auth.user?.id)
     ? [{ to: { name: 'standup-rollup' }, label: 'Standup rollup', icon: ClipboardList }]

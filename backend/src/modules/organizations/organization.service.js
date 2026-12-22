@@ -62,7 +62,7 @@ const RESERVED_SLUGS = new Set([
   'privacy', 'terms', 'legal', 'status', 'billing', 'vector', 'www', 'mail', 'static', 'assets', 'public', 'root', 'system',
   'accept-invite', 'forgot-password', 'reset-password', 'more', 'home', 'dashboard', 'invite', 'join', 'me', 'user', 'users',
   'board', 'backlog', 'chat', 'standup', 'progress', 'automation', 'team', 'teams', 'workspace', 'about', 'pricing', 'blog',
-  'support-call', 'super-admin', 'superadmin', 'join', 'meetings', 'calendar', 'messages', 'departments',
+  'support-call', 'super-admin', 'superadmin', 'join', 'meetings', 'calendar', 'messages', 'departments', 'secret-santa',
   'super-admin', 'superadmin', 'pending-approval', 'calendar', 'messages', 'meetings',
   'workday', 'preview',
 ]);
@@ -621,6 +621,8 @@ export async function purgeOrganization(organization, { removeAccounts = false }
     await CalendarEvent.destroy({ where, transaction });
     await SupportMessage.destroy({ where, transaction });
     await Project.destroy({ where, transaction });
+    const { deleteDrawsForOrganization } = await import('../secret-santa/secret-santa.service.js');
+    await deleteDrawsForOrganization(organizationId, transaction);
     await Department.destroy({ where, transaction });
     await OrganizationMember.destroy({ where, transaction });
     await User.update({ lastOrganizationId: null }, { where: { lastOrganizationId: organizationId }, transaction });
