@@ -164,6 +164,8 @@ export interface WorkspaceSettings {
   capacity?: OrganizationCapacity
   /** Org AI instructions (plan feature `aiAssistant`). */
   aiGrounding?: OrganizationAiGrounding
+  /** What this organization calls its directory, e.g. People or Employees. */
+  peopleLabel?: string
   status?: OrganizationStatus
   rejectionReason?: string | null
   entitlements?: Entitlements
@@ -208,6 +210,7 @@ export interface OrganizationSummary {
   invitePolicy?: OrganizationInvitePolicy
   capacity?: OrganizationCapacity
   aiGrounding?: OrganizationAiGrounding
+  peopleLabel?: string
   status: OrganizationStatus
   rejectionReason?: string | null
   entitlements?: Entitlements

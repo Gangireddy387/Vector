@@ -7,6 +7,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SettingsLayout, { type SettingsSection } from '@/components/common/SettingsLayout.vue'
 import { useDevice } from '@/composables/useDevice'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useWorkspaceStore } from '@/stores/workspace.store'
 import type { OrgPermission } from '@/types/models'
 import WorkspaceAuditSettings from '../components/WorkspaceAuditSettings.vue'
@@ -50,7 +51,14 @@ function canSee(section: AdminTab) {
   return needed.some((permission) => auth.hasPermission(permission))
 }
 
-const SECTIONS = computed(() => ALL_SECTIONS.filter(canSee).map(({ value, label, icon }) => ({ value, label, icon })))
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
+const SECTIONS = computed(() =>
+  ALL_SECTIONS.filter(canSee).map(({ value, label, icon }) => ({
+    value,
+    label: value === 'people' ? peopleLabel.value : label,
+    icon,
+  })),
+)
 
 /** The open tab lives in the address (?tab=people) so links, like the one back from a profile, land on it. */
 const route = useRoute()
@@ -81,7 +89,7 @@ watch(
 
 <template>
   <PageFrame gap="compact">
-    <PageHeader v-if="isDesktop" title="Organization settings" :description="`Name, integrations, people, plan and support for ${workspace.settings.name}.`" />
+    <PageHeader v-if="isDesktop" title="Organization settings" :description="`Name, integrations, ${peopleLabel.toLowerCase()}, plan and support for ${workspace.settings.name}.`" />
 
     <SettingsLayout v-if="SECTIONS.length" v-model="activeSection" :sections="SECTIONS" aria-label="Organization settings">
       <template #general><WorkspaceGeneralSettings /></template>

@@ -348,6 +348,7 @@ export const useAuthStore = defineStore('auth', () => {
       invitePolicy: settings.invitePolicy !== undefined ? settings.invitePolicy : organization.value.invitePolicy,
       capacity: settings.capacity !== undefined ? settings.capacity : organization.value.capacity,
       aiGrounding: settings.aiGrounding !== undefined ? settings.aiGrounding : organization.value.aiGrounding,
+      peopleLabel: settings.peopleLabel !== undefined ? settings.peopleLabel : organization.value.peopleLabel,
       status: settings.status ?? organization.value.status,
       entitlements: settings.entitlements?.features
         ? settings.entitlements

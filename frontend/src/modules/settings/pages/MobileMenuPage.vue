@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Users, Video } from 'lucide-vue-next'
 import { computed } from 'vue'
 import PageFrame from '@/components/common/PageFrame.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { useDevice } from '@/composables/useDevice'
 import { usePwaInstall } from '@/composables/usePwaInstall'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
 import { useProjectsStore } from '@/modules/projects/projects.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const projects = useProjectsStore()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const { canInstall, install } = usePwaInstall()
 const { isStandalone } = useDevice()
 const showAppleInstallHint = computed(
@@ -43,6 +47,9 @@ const LINKS = computed(() => [
   { to: { name: 'help' }, label: 'Help & user guide', icon: CircleHelp },
   { to: { name: 'settings' }, label: 'Settings', icon: Settings },
   { to: { name: 'org-plan' }, label: 'Plan', icon: Gem },
+  ...(auth.hasPermission('workspace.people')
+    ? [{ to: { name: 'workspace-admin', query: { tab: 'people' } }, label: peopleLabel.value, icon: Users }]
+    : []),
   { to: { name: 'departments' }, label: 'Departments', icon: Building2 },
   teaser('calendar', auth.hasFeature('calendar'), 'calendar', 'Calendar', CalendarDays),
   ...(auth.hasFeature('chat') && projects.joinedProjects.some((project) => project.myRole === 'admin' || project.leadId === auth.user?.id)

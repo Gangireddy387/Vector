@@ -10,12 +10,16 @@ import { Input } from '@/components/ui/input'
 import { Label as FormLabel } from '@/components/ui/label'
 import { useConfirm } from '@/composables/useConfirm'
 import { getErrorMessage } from '@/lib/http'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import type { OrganizationRole, OrgPermission } from '@/types/models'
 import { workspaceApi } from '../admin.api'
 
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const confirm = useConfirm()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const canUse = computed(() => auth.hasFeature('customRoles'))
 const canEdit = computed(() => canUse.value && auth.hasPermission('workspace.roles'))
 
@@ -99,8 +103,8 @@ async function remove(role: OrganizationRole) {
         title: `“${role.name}” is in use`,
         description:
           assignees.length === 1
-            ? `${who} currently has this role. Open People, pick a different role for them (or “No custom role”), then you can delete “${role.name}”.`
-            : `${who} currently have this role (${assignees.length} people). Open People, give each of them a different role (or “No custom role”), then you can delete “${role.name}”.`,
+            ? `${who} currently has this role. Open ${peopleLabel.value}, pick a different role for them (or “No custom role”), then you can delete “${role.name}”.`
+            : `${who} currently have this role (${assignees.length} ${peopleLabel.value.toLowerCase()}). Open ${peopleLabel.value}, give each of them a different role (or “No custom role”), then you can delete “${role.name}”.`,
         confirmLabel: 'Got it',
         cancelLabel: 'Close',
       })

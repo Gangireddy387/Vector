@@ -22,7 +22,9 @@ import { getErrorMessage, getFieldErrors } from '@/lib/http'
 import { getPlanLimitKind } from '@/lib/plan-limit'
 import { isNearLimit } from '@/lib/plan-usage'
 import { shareInviteLink } from '@/lib/invite-link'
+import { normalizePeopleLabel, peopleCountLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import UsageMeters from '@/modules/plan/components/UsageMeters.vue'
 import RequestUpgradeButton from './RequestUpgradeButton.vue'
 import MeetButton from '@/modules/meetings/components/MeetButton.vue'
@@ -33,7 +35,9 @@ import { workspaceApi } from '../admin.api'
 import { profileCoverStyle } from '../profile-cover'
 
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const confirm = useConfirm()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const { canMessage, messagePerson, openingId } = useDirectMessage()
 const members = ref<WorkspaceMember[] | null>(null)
 const customRoles = ref<OrganizationRole[]>([])
@@ -281,10 +285,10 @@ async function sendInvite() {
   <div class="space-y-3.5 sm:space-y-4">
     <Card>
       <CardHeader>
-        <CardTitle>Invite people</CardTitle>
+        <CardTitle>Invite {{ peopleLabel.toLowerCase() }}</CardTitle>
         <CardDescription>
           They join {{ organizationName }} and land on Start my day.
-          <template v-if="auth.hasFeature('emailInvitations')"> New people get an email to set up their account.</template>
+          <template v-if="auth.hasFeature('emailInvitations')"> New {{ peopleLabel.toLowerCase() }} get an email to set up their account.</template>
           <template v-else>
             Invitation emails are off on this plan — you’ll get a link to share after inviting.
           </template>
@@ -347,21 +351,21 @@ async function sendInvite() {
 
     <Card>
       <CardHeader>
-        <CardTitle>People</CardTitle>
+        <CardTitle>{{ peopleLabel }}</CardTitle>
         <CardDescription>
-          {{ members?.length ?? 0 }} people in {{ organizationName }} · {{ adminCount }} admin{{ adminCount === 1 ? '' : 's' }}. Admins manage the organization's
-          settings and people.
+          {{ members?.length ?? 0 }} {{ peopleCountLabel(peopleLabel, members?.length ?? 0).toLowerCase() }} in {{ organizationName }} · {{ adminCount }} admin{{ adminCount === 1 ? '' : 's' }}. Admins manage the organization's
+          settings and {{ peopleLabel.toLowerCase() }}.
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
         <div class="space-y-3">
           <div class="relative w-full min-w-0 sm:max-w-xs">
             <Search class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input v-model="search" placeholder="Search by name, title or email" class="pl-9" aria-label="Search people" />
+            <Input v-model="search" placeholder="Search by name, title or email" class="pl-9" :aria-label="`Search ${peopleLabel.toLowerCase()}`" />
           </div>
           <Toolbar variant="wrap" dense justify="between" class="w-full">
             <template #start>
-              <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter people">
+              <div class="flex flex-wrap gap-1.5" role="group" :aria-label="`Filter ${peopleLabel.toLowerCase()}`">
                 <Button
                   v-for="option in FILTERS"
                   :key="option.value"

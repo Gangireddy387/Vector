@@ -15,7 +15,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useDevice } from '@/composables/useDevice'
 import { getErrorMessage } from '@/lib/http'
 import { latestRequest } from '@/lib/latest'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import { matchFieldLabel } from '@/modules/issues/lib/saved-filter-criteria'
 import { highlightParts } from '../highlight-query'
 import { type SearchResults, type SearchScope, searchApi } from '../search.api'
@@ -26,14 +28,16 @@ const PAGE_SIZE = 25
 
 const { isDesktop } = useDevice()
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const route = useRoute()
 const router = useRouter()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 
 const scopes = computed<Array<{ value: SearchScope; label: string }>>(() => [
   { value: 'all', label: 'All' },
   { value: 'issues', label: 'Tasks' },
   { value: 'projects', label: 'Projects' },
-  { value: 'people', label: 'People' },
+  { value: 'people', label: peopleLabel.value },
   ...((auth.hasFeature('directMessages') || auth.hasFeature('teamChat')
     ? [{ value: 'messages' as const, label: 'Messages' }]
     : [])),
@@ -221,7 +225,7 @@ const rowClass =
 
     <div class="relative">
       <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input v-model="query" type="search" placeholder="Search tasks, projects, people, messages" class="h-11 pl-9 text-base" autofocus aria-label="Search" />
+      <Input v-model="query" type="search" :placeholder="`Search tasks, projects, ${peopleLabel.toLowerCase()}, messages`" class="h-11 pl-9 text-base" autofocus aria-label="Search" />
     </div>
     <p v-if="isDesktop" class="px-1 text-xs text-muted-foreground">
       Operators:
@@ -367,14 +371,14 @@ const rowClass =
 
       <section v-if="results.people.length" class="space-y-2">
         <div class="flex items-center justify-between gap-2 px-1">
-          <h2 class="text-xs font-medium text-muted-foreground">People</h2>
+          <h2 class="text-xs font-medium text-muted-foreground">{{ peopleLabel }}</h2>
           <button
             v-if="scope === 'all' && results.people.length >= 5"
             type="button"
             class="text-xs font-medium text-primary hover:underline"
             @click="scope = 'people'"
           >
-            See all people
+            See all {{ peopleLabel.toLowerCase() }}
           </button>
         </div>
         <ul class="min-w-0 divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card shadow-soft">

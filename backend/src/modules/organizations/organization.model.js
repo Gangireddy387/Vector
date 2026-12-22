@@ -74,6 +74,8 @@ Organization.init(
     invitePolicy: { type: DataTypes.JSON, allowNull: true },
     /** Capacity planning defaults: `{ minutesPerWeek }` (default 40h). */
     capacity: { type: DataTypes.JSON, allowNull: true },
+    /** What this organization calls its directory, e.g. People or Employees. */
+    peopleLabel: { type: DataTypes.STRING(24), allowNull: false, defaultValue: 'People' },
     /**
      * AI org grounding (plan feature `aiAssistant`):
      * `{ instructions: string }` — house style / product facts injected into writing assist, chat, wiki AI.

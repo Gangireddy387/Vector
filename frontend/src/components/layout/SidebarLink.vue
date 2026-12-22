@@ -24,6 +24,11 @@ const props = withDefaults(
      * does not treat as children of the list route.
      */
     matchNames?: string[]
+    /**
+     * When set, the link is current only if these query values match.
+     * Used when several screens share one route (People lives at ?tab=people).
+     */
+    queryMatch?: Record<string, string>
   }>(),
   { collapsed: false, exact: false, locked: false, matchNames: () => [] },
 )
@@ -33,6 +38,12 @@ const nameMatched = computed(() => {
   const current = typeof route.name === 'string' ? route.name : null
   return Boolean(current && props.matchNames.includes(current))
 })
+const queryMatched = computed(() => {
+  if (!props.queryMatch) return true
+  return Object.entries(props.queryMatch).every(([key, value]) => String(route.query[key] ?? '') === value)
+})
+const isCurrent = (isActive: boolean, isExactActive: boolean) =>
+  nameMatched.value || ((props.exact ? isExactActive : isActive) && queryMatched.value)
 </script>
 
 <template>
@@ -41,11 +52,11 @@ const nameMatched = computed(() => {
       <TooltipTrigger as-child>
         <a
           :href="href"
-          :aria-current="(exact ? isExactActive : isActive || nameMatched) ? 'page' : undefined"
+          :aria-current="isCurrent(isActive, isExactActive) ? 'page' : undefined"
           :class="
             cn(
               'group relative flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13px] text-sidebar-foreground/75 transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-sidebar-accent/70 hover:text-sidebar-foreground active:scale-[0.98]',
-              (exact ? isExactActive : isActive || nameMatched) &&
+              isCurrent(isActive, isExactActive) &&
                 !locked &&
                 'bg-sidebar-accent font-medium text-sidebar-foreground shadow-[inset_3px_0_0_0_var(--primary)]',
               collapsed && 'justify-center px-0',
@@ -59,7 +70,7 @@ const nameMatched = computed(() => {
             :is="icon"
             v-else-if="icon"
             class="size-4 shrink-0 transition-[color,transform] duration-200"
-            :class="(exact ? isExactActive : isActive || nameMatched) && !locked ? 'scale-110 text-primary' : 'text-muted-foreground group-hover:text-sidebar-foreground'"
+            :class="isCurrent(isActive, isExactActive) && !locked ? 'scale-110 text-primary' : 'text-muted-foreground group-hover:text-sidebar-foreground'"
           />
           <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ label }}</span>
           <span

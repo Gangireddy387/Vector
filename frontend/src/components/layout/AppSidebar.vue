@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useStorage } from '@vueuse/core'
-import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, UsersRound, Video } from 'lucide-vue-next'
+import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, Users, UsersRound, Video } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,8 @@ import { useNotificationsStore } from '@/modules/notifications/notifications.sto
 import CreateProjectDialog from '@/modules/projects/components/CreateProjectDialog.vue'
 import { useProjectsStore } from '@/modules/projects/projects.store'
 import { useUiStore } from '@/stores/ui.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import BrandMark from './BrandMark.vue'
 import OrganizationSwitcher from './OrganizationSwitcher.vue'
 import SidebarLink from './SidebarLink.vue'
@@ -26,7 +28,9 @@ const projects = useProjectsStore()
 const notifications = useNotificationsStore()
 const messages = useMessagesStore()
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const { isTablet } = useDevice()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const myTeam = useMyTeamHome()
 
 const isCollapsed = useStorage('vector.sidebar.collapsed', false)
@@ -154,6 +158,16 @@ const workspaceLinks = computed(() => [
     matchNames: ['wiki', 'wiki-page'],
   },
   {
+    name: 'people',
+    label: peopleLabel.value,
+    icon: Users,
+    show: auth.hasPermission('workspace.people'),
+    locked: false,
+    to: { name: 'workspace-admin', query: { tab: 'people' } } as const,
+    matchNames: ['member-profile'],
+    queryMatch: { tab: 'people' },
+  },
+  {
     name: 'departments',
     label: 'Departments',
     icon: Network,
@@ -269,6 +283,7 @@ const openCreateIssue = () => ui.openCreateIssue({ projectId: activeProjectId.va
             :shortcut="link.shortcut"
             :exact="link.exact"
             :match-names="link.matchNames"
+            :query-match="'queryMatch' in link ? link.queryMatch : undefined"
             :collapsed="isCollapsed"
             :locked="link.locked"
           />
@@ -364,10 +379,10 @@ const openCreateIssue = () => ui.openCreateIssue({ projectId: activeProjectId.va
             :class="isCollapsed && 'justify-center px-0'"
           >
             <UserPlus class="size-4 shrink-0 text-muted-foreground" />
-            <span v-if="!isCollapsed">Invite people</span>
+            <span v-if="!isCollapsed">Invite {{ peopleLabel.toLowerCase() }}</span>
           </RouterLink>
         </TooltipTrigger>
-        <TooltipContent side="right">Invite people</TooltipContent>
+        <TooltipContent side="right">Invite {{ peopleLabel.toLowerCase() }}</TooltipContent>
       </Tooltip>
       <Tooltip v-if="isCollapsed">
         <TooltipTrigger as-child>

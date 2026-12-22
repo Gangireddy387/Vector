@@ -39,7 +39,9 @@ import { getErrorMessage } from '@/lib/http'
 import { PRESENCE_LOOK } from '@/lib/presence'
 import { cityOf, localTime } from '@/lib/timezone'
 import { usePresenceStore } from '@/stores/presence.store'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import { describeActivity } from '@/modules/issues/activity-format'
 import MeetButton from '@/modules/meetings/components/MeetButton.vue'
 import { useDirectMessage } from '@/modules/messages/useDirectMessage'
@@ -50,7 +52,9 @@ import { profileCoverStyle } from '../profile-cover'
 const props = defineProps<{ userId: string }>()
 
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
 const confirm = useConfirm()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const { copy } = useClipboard()
 const { canMessage, messagePerson, openingId } = useDirectMessage()
 
@@ -194,10 +198,10 @@ async function copyEmail() {
       :to="{ name: 'workspace-admin', query: { tab: 'people' } }"
       class="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
-      <ArrowLeft class="size-4" /> People
+      <ArrowLeft class="size-4" /> {{ peopleLabel }}
     </RouterLink>
 
-    <EmptyState v-if="notFound" :icon="UserRound" title="This person is not in the organization" description="They may have been removed. Go back to People to see everyone." class="border border-dashed py-16" />
+    <EmptyState v-if="notFound" :icon="UserRound" title="This person is not in the organization" :description="`They may have been removed. Go back to ${peopleLabel} to see everyone.`" class="border border-dashed py-16" />
 
     <div v-else-if="!profile || !person" class="space-y-4">
       <Skeleton class="h-64 w-full" />

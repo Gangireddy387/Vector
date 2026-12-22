@@ -16,6 +16,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -23,11 +24,13 @@ import FormField from '@/components/common/FormField.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { SelectField, type SelectFieldOption } from '@/components/forms'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTheme } from '@/composables/useTheme'
 import { getErrorMessage, getFieldErrors } from '@/lib/http'
+import { DEFAULT_PEOPLE_LABEL, PEOPLE_LABEL_PRESETS, normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
 import OrganizationFields from '@/modules/auth/components/OrganizationFields.vue'
 import { organizationUrl } from '@/modules/auth/organization-slug'
@@ -67,6 +70,20 @@ const RETENTION_FIELDS: { key: keyof OrganizationRetention; label: string; hint:
 ]
 
 const form = ref({ name: workspace.settings.name, slug: workspace.settings.slug ?? '' })
+const PEOPLE_LABEL_OPTIONS: SelectFieldOption[] = [
+  ...PEOPLE_LABEL_PRESETS.map((label) => ({ value: label, label })),
+  { value: 'custom', label: 'Custom name' },
+]
+const currentPeopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
+const peopleLabelChoice = ref(
+  PEOPLE_LABEL_PRESETS.includes(currentPeopleLabel.value as (typeof PEOPLE_LABEL_PRESETS)[number])
+    ? currentPeopleLabel.value
+    : 'custom',
+)
+const customPeopleLabel = ref(
+  peopleLabelChoice.value === 'custom' ? currentPeopleLabel.value : '',
+)
+const isSavingPeopleLabel = ref(false)
 const retentionForm = ref<OrganizationRetention>({
   ...RETENTION_DEFAULTS,
   ...(workspace.settings.retention ?? {}),
@@ -89,6 +106,16 @@ watch(
   () => [workspace.settings.name, workspace.settings.slug] as const,
   ([name, slug]) => (form.value = { name, slug: slug ?? '' }),
 )
+
+watch(currentPeopleLabel, (label) => {
+  if (PEOPLE_LABEL_PRESETS.includes(label as (typeof PEOPLE_LABEL_PRESETS)[number])) {
+    peopleLabelChoice.value = label
+    customPeopleLabel.value = ''
+  } else {
+    peopleLabelChoice.value = 'custom'
+    customPeopleLabel.value = label
+  }
+})
 
 watch(
   () => workspace.settings.retention,
@@ -286,6 +313,28 @@ const MODES: Array<{ value: ColorMode; label: string; description: string; icon:
   { value: 'system', label: 'System', description: 'Follow each device', icon: Monitor },
 ]
 
+async function savePeopleLabel(next: string) {
+  const peopleLabel = normalizePeopleLabel(next)
+  if (peopleLabel === currentPeopleLabel.value) return
+  isSavingPeopleLabel.value = true
+  fieldErrors.value = {}
+  try {
+    await workspace.update({ peopleLabel })
+    toast.success(`Directory name set to ${peopleLabel}`)
+  } catch (error) {
+    fieldErrors.value = getFieldErrors(error)
+    if (!Object.keys(fieldErrors.value).length) toast.error(getErrorMessage(error))
+  } finally {
+    isSavingPeopleLabel.value = false
+  }
+}
+
+async function onPeopleLabelChoice(value: string | null | undefined) {
+  const choice = value || DEFAULT_PEOPLE_LABEL
+  peopleLabelChoice.value = choice
+  if (choice !== 'custom') await savePeopleLabel(choice)
+}
+
 async function save(changes: Partial<Omit<WorkspaceSettings, 'updatedAt'>>, message: string) {
   isSaving.value = true
   fieldErrors.value = {}
@@ -391,6 +440,43 @@ async function deleteOrganization() {
             <Button type="button" variant="ghost" class="max-sm:w-full" :disabled="!workspace.settings.slug" @click="copyLink"><Copy /> Copy link</Button>
             <span v-if="form.slug !== workspace.settings.slug" class="text-xs text-muted-foreground">Old links that use the previous address stop working.</span>
           </div>
+        </form>
+      </CardContent>
+    </Card>
+
+    <Card class="rounded-2xl border-border/70 shadow-xs">
+      <CardHeader>
+        <div class="flex items-center gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <Users class="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <CardTitle class="text-sm font-semibold">What you call people</CardTitle>
+            <CardDescription class="text-xs">
+              This name appears in the sidebar and directory for everyone in {{ workspace.settings.name }}. For example, Employees.
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent class="space-y-3">
+        <FormField label="Directory name" for="people-label" :error="fieldErrors.peopleLabel">
+          <SelectField
+            id="people-label"
+            :model-value="peopleLabelChoice"
+            :options="PEOPLE_LABEL_OPTIONS"
+            aria-label="Directory name"
+            @update:model-value="onPeopleLabelChoice"
+          />
+        </FormField>
+        <form
+          v-if="peopleLabelChoice === 'custom'"
+          class="flex flex-col gap-2 sm:flex-row sm:items-end"
+          @submit.prevent="savePeopleLabel(customPeopleLabel)"
+        >
+          <FormField class="min-w-0 flex-1" label="Custom name" for="people-label-custom" hint="Up to 24 characters.">
+            <Input id="people-label-custom" v-model="customPeopleLabel" maxlength="24" placeholder="Employees" />
+          </FormField>
+          <Button type="submit" :loading="isSavingPeopleLabel" :disabled="!customPeopleLabel.trim()">Save</Button>
         </form>
       </CardContent>
     </Card>
@@ -572,7 +658,7 @@ async function deleteOrganization() {
             <CardTitle class="text-sm font-semibold">Invitation domains</CardTitle>
         <CardDescription>
           Limit who can be invited into {{ workspace.settings.name }} by email domain (for example
-          <code class="text-xs">company.com</code>). Applies to People invites and to project invites that bring someone new into the organization.
+          <code class="text-xs">company.com</code>). Applies to {{ currentPeopleLabel.toLowerCase() }} invites and to project invites that bring someone new into the organization.
             </CardDescription>
           </div>
         </div>

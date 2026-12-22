@@ -142,6 +142,7 @@ const ADDED_COLUMNS = [
   { table: 'user_sessions', column: 'timezone', definition: { type: DataTypes.STRING(60), allowNull: true } },
   { table: 'user_sessions', column: 'isp', definition: { type: DataTypes.STRING(160), allowNull: true } },
   { table: 'user_sessions', column: 'geo_checked_at', definition: { type: DataTypes.DATE, allowNull: true } },
+  { table: 'organizations', column: 'people_label', definition: { type: DataTypes.STRING(24), allowNull: false, defaultValue: 'People' } },
 ];
 
 /** Single-column unique constraints that became scoped to an organization. */

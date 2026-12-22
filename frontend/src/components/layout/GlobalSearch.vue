@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { onClickOutside, watchDebounced } from '@vueuse/core'
-import { BarChart3, BookOpen, CalendarDays, ClipboardList, CircleHelp, FolderKanban, Gem, Hash, House, Inbox, LayoutGrid, ListTodo, Loader2, MessageCircle, Moon, Plus, Search, Settings, Sparkles, Sun, Target, User as UserIcon, Video, X } from 'lucide-vue-next'
+import { BarChart3, BookOpen, CalendarDays, ClipboardList, CircleHelp, FolderKanban, Gem, Hash, House, Inbox, LayoutGrid, ListTodo, Loader2, MessageCircle, Moon, Plus, Search, Settings, Sparkles, Sun, Target, User as UserIcon, Users, Video, X } from 'lucide-vue-next'
 import { type Component, computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import IssueTypeIcon from '@/components/common/IssueTypeIcon.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import { useTheme } from '@/composables/useTheme'
 import { latestRequest } from '@/lib/latest'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import { useProjectsStore } from '@/modules/projects/projects.store'
 import { matchFieldLabel } from '@/modules/issues/lib/saved-filter-criteria'
 import { highlightParts } from '@/modules/search/highlight-query'
@@ -30,6 +32,8 @@ const ui = useUiStore()
 const router = useRouter()
 const projects = useProjectsStore()
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const { resolvedTheme, preference } = useTheme()
 
 const rootRef = useTemplateRef<HTMLElement>('root')
@@ -91,6 +95,9 @@ const actions = computed<SearchItem[]>(() => [
     ? [{ id: 'portfolio', group: 'Navigate', label: 'Go to Portfolio', icon: LayoutGrid, run: go({ name: 'portfolio' }) }]
     : []),
   ...(auth.hasFeature('wiki') ? [{ id: 'wiki', group: 'Navigate', label: 'Go to Wiki', icon: BookOpen, run: go({ name: 'wiki' }) }] : []),
+  ...(auth.hasPermission('workspace.people')
+    ? [{ id: 'people', group: 'Navigate', label: `Go to ${peopleLabel.value}`, icon: Users, run: go({ name: 'workspace-admin', query: { tab: 'people' } }) }]
+    : []),
   { id: 'plan', group: 'Navigate', label: 'Go to Plan', icon: Gem, run: go({ name: 'org-plan' }) },
   { id: 'settings', group: 'Navigate', label: 'Open settings', icon: Settings, run: go({ name: 'settings' }) },
   {
@@ -140,7 +147,7 @@ const items = computed<SearchItem[]>(() => {
     })),
     ...(found?.people ?? []).map((person) => ({
       id: `person-${person.id}`,
-      group: 'People',
+      group: peopleLabel.value,
       label: person.name,
       hint: 'View assigned tasks',
       icon: UserIcon,
@@ -275,7 +282,7 @@ function clearQuery() {
         v-model="query"
         type="text"
         class="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-        placeholder="Search tasks, projects, people, wiki…"
+        :placeholder="`Search tasks, projects, ${peopleLabel.toLowerCase()}, wiki…`"
         role="combobox"
         aria-label="Search"
         aria-controls="global-search-results"

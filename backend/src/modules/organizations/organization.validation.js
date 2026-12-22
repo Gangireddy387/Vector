@@ -75,6 +75,13 @@ const aiGroundingSchema = z.object({
   instructions: z.string().max(4000).optional(),
 });
 
+const peopleLabel = z
+  .string()
+  .trim()
+  .min(1, 'Enter a name')
+  .max(24, 'Use 24 characters or fewer')
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N} '&-]*$/u, 'Use letters, numbers, spaces, hyphens or apostrophes');
+
 export const updateOrganizationSchema = z
   .object({
     name: organizationName,
@@ -89,6 +96,7 @@ export const updateOrganizationSchema = z
     invitePolicy: invitePolicySchema,
     capacity: capacitySchema,
     aiGrounding: aiGroundingSchema,
+    peopleLabel,
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one setting');

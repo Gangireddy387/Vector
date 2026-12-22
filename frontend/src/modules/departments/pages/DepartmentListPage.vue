@@ -12,11 +12,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorMessage } from '@/lib/http'
+import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import { departmentPeople, useStructureStore } from '../departments.store'
 
 const structure = useStructureStore()
 const auth = useAuthStore()
+const workspace = useWorkspaceStore()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const isAdmin = computed(() => (auth.isOrganizationAdmin || auth.hasPermission('workspace.structure')))
 const search = ref('')
 const loadError = ref('')
@@ -104,7 +108,7 @@ const STATS = computed(() => [
       {{ structure.totals.unplaced === 1 ? 'person is' : 'people are' }}
       not in a team yet. Open a team and add them from Members, or invite them from
       <RouterLink :to="{ name: 'workspace-admin', query: { tab: 'people' } }" class="font-medium underline-offset-2 hover:underline">
-        Organization settings → People
+        Organization settings → {{ peopleLabel }}
       </RouterLink>.
     </p>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Download, History, KeyRound, Shield } from 'lucide-vue-next'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Toolbar from '@/components/common/Toolbar.vue'
@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, timeAgo } from '@/lib/format'
 import { getErrorMessage } from '@/lib/http'
+import { normalizePeopleLabel } from '@/lib/people-label'
+import { useWorkspaceStore } from '@/stores/workspace.store'
 import { type WorkspaceAuditEntry, workspaceApi } from '../admin.api'
 
 type AuditCategory = 'all' | 'auth' | 'admin'
@@ -22,11 +24,13 @@ const isExporting = ref(false)
 const errorMessage = ref('')
 const hasMore = ref(false)
 
-const FILTERS: { value: AuditCategory; label: string; hint: string }[] = [
-  { value: 'all', label: 'All', hint: 'Everything' },
-  { value: 'admin', label: 'Organization', hint: 'People, settings, plan' },
-  { value: 'auth', label: 'Sign-in & security', hint: 'SSO, MFA, sessions' },
-]
+const workspace = useWorkspaceStore()
+const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
+const FILTERS = computed(() => [
+  { value: 'all' as const, label: 'All', hint: 'Everything' },
+  { value: 'admin' as const, label: 'Organization', hint: `${peopleLabel.value}, settings, plan` },
+  { value: 'auth' as const, label: 'Sign-in & security', hint: 'SSO, MFA, sessions' },
+])
 
 const ACTION_LABELS: Record<string, string> = {
   'member.invited': 'Invited a member',
@@ -85,6 +89,7 @@ function describe(entry: WorkspaceAuditEntry) {
     const fields = meta.fields as string[]
     if (fields.includes('sso')) return `${label}: SSO`
     if (fields.includes('requireMfa')) return `${label}: require MFA`
+    if (fields.includes('peopleLabel')) return `${label}: directory name`
     return `${label}: ${fields.join(', ')}`
   }
   if (entry.action === 'plan.upgrade_requested' && meta.target) return `${label}: ${meta.target}`

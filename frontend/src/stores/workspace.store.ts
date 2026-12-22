@@ -37,6 +37,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
           invitePolicy: auth.organization.invitePolicy,
           capacity: auth.organization.capacity,
           aiGrounding: auth.organization.aiGrounding,
+          peopleLabel: auth.organization.peopleLabel,
           updatedAt: auth.organization.updatedAt,
         }
       : branding.value,

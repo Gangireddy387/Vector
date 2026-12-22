@@ -70,6 +70,16 @@ export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 export { slugify };
 
+const PEOPLE_LABEL_MAX = 24;
+/** Directory title shown in the sidebar and People screens. */
+export function normalizePeopleLabel(value) {
+  const label = String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, PEOPLE_LABEL_MAX);
+  return label || 'People';
+}
+
 export const toPublicOrganization = (organization) => ({
   id: organization.id,
   name: organization.name,
@@ -85,6 +95,7 @@ export const toPublicOrganization = (organization) => ({
   invitePolicy: publicInvitePolicy(organization),
   capacity: publicCapacity(organization),
   aiGrounding: publicAiGrounding(organization),
+  peopleLabel: normalizePeopleLabel(organization.peopleLabel),
   status: organization.status ?? 'approved',
   rejectionReason: organization.status === 'rejected' ? (organization.rejectionReason ?? null) : null,
   // Only when the plan was loaded; otherwise clients keep the entitlements they already have.
@@ -242,6 +253,7 @@ export async function updateOrganization(organization, actor, changes) {
   if (changes.aiGrounding !== undefined) {
     updates.aiGrounding = normalizeAiGrounding({ ...(organization.aiGrounding ?? {}), ...changes.aiGrounding });
   }
+  if (changes.peopleLabel !== undefined) updates.peopleLabel = normalizePeopleLabel(changes.peopleLabel);
   const before = {
     name: organization.name,
     slug: organization.slug,
@@ -255,10 +267,11 @@ export async function updateOrganization(organization, actor, changes) {
     invitePolicy: publicInvitePolicy(organization),
     capacity: publicCapacity(organization),
     aiGrounding: publicAiGrounding(organization),
+    peopleLabel: normalizePeopleLabel(organization.peopleLabel),
   };
   await organization.update(updates);
   const changed = Object.keys(changes).filter((key) =>
-    ['name', 'slug', 'defaultMode', 'brandColor', 'brandBrightness', 'requireMfa', 'sso', 'channelNotifications', 'retention', 'invitePolicy', 'capacity', 'aiGrounding'].includes(key),
+    ['name', 'slug', 'defaultMode', 'brandColor', 'brandBrightness', 'requireMfa', 'sso', 'channelNotifications', 'retention', 'invitePolicy', 'capacity', 'aiGrounding', 'peopleLabel'].includes(key),
   );
   if (changed.length) {
     await logWorkspaceAction({
@@ -283,6 +296,7 @@ export async function updateOrganization(organization, actor, changes) {
           invitePolicy: publicInvitePolicy(organization),
           capacity: publicCapacity(organization),
           aiGrounding: publicAiGrounding(organization),
+          peopleLabel: normalizePeopleLabel(organization.peopleLabel),
         },
       },
     });
