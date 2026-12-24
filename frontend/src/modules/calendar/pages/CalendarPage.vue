@@ -14,7 +14,7 @@ import {
   startOfWeek,
   startOfYear,
 } from 'date-fns'
-import { CalendarCheck2, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Grid3x3, ListTodo, Plus, Rows3, Square, UsersRound } from 'lucide-vue-next'
+import { CalendarCheck2, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Gift, Grid3x3, ListTodo, Plus, Rows3, Square, UsersRound } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -37,6 +37,8 @@ import { getErrorMessage } from '@/lib/http'
 import { useAuthStore } from '@/modules/auth/auth.store'
 import { structureApi } from '@/modules/departments/departments.api'
 import { issuesApi } from '@/modules/issues/api/issues.api'
+import SeasonScheduleForm from '@/modules/secret-santa/components/SeasonScheduleForm.vue'
+import { useSecretSantaSeason } from '@/modules/secret-santa/secret-santa.season'
 import type { Issue, Team } from '@/types/models'
 import { type CalendarView, clockIn, durationMinutes, formatHours, hasStarted, isPastDay, toMinutes } from '../calendar-categories'
 import { type CalendarEvent, calendarApi, type TeamEventKind } from '../calendar.api'
@@ -51,6 +53,8 @@ const route = useRoute()
 const router = useRouter()
 const { isDesktop, isWide } = useDevice()
 const auth = useAuthStore()
+const secretSanta = useSecretSantaSeason()
+const santaScheduleOpen = ref(false)
 const tick = useNow({ scheduler: (callback) => useIntervalFn(callback, 30_000) })
 const now = computed(() => clockIn(auth.user?.timezone, tick.value))
 
@@ -230,7 +234,10 @@ watch(projectId, (value) => {
   if (value === '') projectId.value = null
 })
 watch([scope, teamId, projectId], syncScopeQuery)
-onMounted(() => void loadTeams().then(() => loadTeamProjects()))
+onMounted(() => {
+  void loadTeams().then(() => loadTeamProjects())
+  if (auth.isOrganizationAdmin) void secretSanta.load(true)
+})
 
 const sortKey = (event: CalendarEvent) => (event.allDay ? -1 : toMinutes(event.startTime ?? '00:00'))
 const eventsByDay = computed(() => {
@@ -333,6 +340,10 @@ const openTask = (key: string) => router.push({ query: { ...route.query, issue: 
 
 function openEvent(event: CalendarEvent) {
   if (isTeam.value) {
+    if (event.secretSantaSeasonId) {
+      void router.push({ name: 'secret-santa' })
+      return
+    }
     if (event.meetingId) {
       void router.push({ name: 'meeting-room', params: { meetingId: event.meetingId } })
       return
@@ -345,6 +356,10 @@ function openEvent(event: CalendarEvent) {
     toast.message(event.title, {
       description: event.owner ? `${event.owner.name} · ${event.allDay ? 'All day' : event.startTime}` : 'Team events are view-only.',
     })
+    return
+  }
+  if (event.secretSantaSeasonId) {
+    void router.push({ name: 'secret-santa' })
     return
   }
   sheetTarget.value = { event }
@@ -403,9 +418,23 @@ useHotkeys({
       "
     >
       <template #actions>
+        <Button v-if="auth.isOrganizationAdmin" variant="outline" class="max-sm:w-full" @click="santaScheduleOpen = !santaScheduleOpen">
+          <Gift /> Secret Santa
+        </Button>
         <Button v-if="!isTeam" variant="brand" class="max-sm:w-full" title="New event (N)" @click="createForSelected"><Plus /> New event</Button>
       </template>
     </PageHeader>
+
+    <SeasonScheduleForm
+      v-if="auth.isOrganizationAdmin && santaScheduleOpen"
+      :season="secretSanta.state.value"
+      @saved="
+        () => {
+          santaScheduleOpen = true
+          void load()
+        }
+      "
+    />
 
     <p
       v-if="!isTeam && showTasks && tasksHiddenCount"

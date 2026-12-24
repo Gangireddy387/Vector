@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BarChart3, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardClock, ClipboardList, Crown, Download, FolderKanban, Gem, Gift, LayoutGrid, ListTodo, LogOut, Plus, Search, Settings, ShieldCheck, Target, Users, Video } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import PageFrame from '@/components/common/PageFrame.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { useDevice } from '@/composables/useDevice'
@@ -8,12 +8,17 @@ import { usePwaInstall } from '@/composables/usePwaInstall'
 import { normalizePeopleLabel } from '@/lib/people-label'
 import { useAuthStore } from '@/modules/auth/auth.store'
 import { useProjectsStore } from '@/modules/projects/projects.store'
+import { useSecretSantaSeason } from '@/modules/secret-santa/secret-santa.season'
 import { useWorkspaceStore } from '@/stores/workspace.store'
 
 const auth = useAuthStore()
 const workspace = useWorkspaceStore()
 const projects = useProjectsStore()
 const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
+const secretSanta = useSecretSantaSeason()
+onMounted(() => {
+  void secretSanta.load()
+})
 const { canInstall, install } = usePwaInstall()
 const { isStandalone } = useDevice()
 const showAppleInstallHint = computed(
@@ -51,7 +56,9 @@ const LINKS = computed(() => [
     ? [{ to: { name: 'workspace-admin', query: { tab: 'people' } }, label: peopleLabel.value, icon: Users }]
     : []),
   { to: { name: 'departments' }, label: 'Departments', icon: Building2 },
-  { to: { name: 'secret-santa' }, label: 'Secret Santa', icon: Gift },
+  ...(secretSanta.menuVisible.value || (auth.isOrganizationAdmin && !auth.hasFeature('calendar'))
+    ? [{ to: { name: 'secret-santa' }, label: 'Secret Santa', icon: Gift }]
+    : []),
   teaser('calendar', auth.hasFeature('calendar'), 'calendar', 'Calendar', CalendarDays),
   ...(auth.hasFeature('chat') && projects.joinedProjects.some((project) => project.myRole === 'admin' || project.leadId === auth.user?.id)
     ? [{ to: { name: 'standup-rollup' }, label: 'Standup rollup', icon: ClipboardList }]

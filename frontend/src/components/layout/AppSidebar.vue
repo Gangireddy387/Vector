@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useStorage } from '@vueuse/core'
 import { BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardClock, ClipboardList, Gift, House, Inbox, LayoutGrid, ListTodo, MessageCircle, Network, Plus, Target, UserPlus, Users, UsersRound, Video } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -12,6 +12,7 @@ import { useMessagesStore } from '@/modules/messages/messages.store'
 import { useNotificationsStore } from '@/modules/notifications/notifications.store'
 import CreateProjectDialog from '@/modules/projects/components/CreateProjectDialog.vue'
 import { useProjectsStore } from '@/modules/projects/projects.store'
+import { useSecretSantaSeason } from '@/modules/secret-santa/secret-santa.season'
 import { useUiStore } from '@/stores/ui.store'
 import { useWorkspaceStore } from '@/stores/workspace.store'
 import { normalizePeopleLabel } from '@/lib/people-label'
@@ -32,15 +33,32 @@ const workspace = useWorkspaceStore()
 const { isTablet } = useDevice()
 const peopleLabel = computed(() => normalizePeopleLabel(workspace.settings.peopleLabel))
 const myTeam = useMyTeamHome()
+const secretSanta = useSecretSantaSeason()
 
 const isCollapsed = useStorage('vector.sidebar.collapsed', false)
 
 const canManageStructure = computed(() => auth.isOrganizationAdmin || auth.hasPermission('workspace.structure'))
 const showMyTeamNav = computed(() => !canManageStructure.value && Boolean(myTeam.primary.value))
 
+let stopSantaLive: (() => void) | null = null
+
 onMounted(() => {
   if (!canManageStructure.value) void myTeam.load().catch(() => undefined)
+  void secretSanta.load(true)
+  stopSantaLive = secretSanta.bindLive()
 })
+
+onUnmounted(() => {
+  stopSantaLive?.()
+  stopSantaLive = null
+})
+
+watch(
+  () => auth.organization?.id,
+  () => {
+    void secretSanta.load(true)
+  },
+)
 /** Tablets keep the icon rail so the page has room; the user can still expand. */
 watch(isTablet, (tablet) => {
   if (tablet) isCollapsed.value = true
@@ -179,7 +197,7 @@ const workspaceLinks = computed(() => [
     name: 'secret-santa',
     label: 'Secret Santa',
     icon: Gift,
-    show: true,
+    show: secretSanta.menuVisible.value || (auth.isOrganizationAdmin && !auth.hasFeature('calendar')),
     locked: false,
     to: { name: 'secret-santa' } as const,
   },

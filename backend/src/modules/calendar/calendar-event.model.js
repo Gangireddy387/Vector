@@ -30,6 +30,8 @@ CalendarEvent.init(
     meetingId: { type: DataTypes.UUID, allowNull: true },
     /** Mirrored from a task due date; moves or disappears with the task. */
     issueId: { type: DataTypes.UUID, allowNull: true },
+    /** Mirrored from the yearly Secret Santa draw; the admin schedule owns the time. */
+    secretSantaSeasonId: { type: DataTypes.UUID, allowNull: true },
   },
   {
     sequelize,
@@ -39,6 +41,7 @@ CalendarEvent.init(
       { fields: ['organization_id', 'owner_id', 'date'] },
       { fields: ['series_id'] },
       { fields: ['issue_id'] },
+      { fields: ['secret_santa_season_id'] },
     ],
   },
 );

@@ -29,6 +29,7 @@ export interface CalendarEvent {
   /** Present when this event mirrors a task due date. */
   issueId?: string | null
   meetingId?: string | null
+  secretSantaSeasonId?: string | null
   createdAt: string
   updatedAt: string
 }

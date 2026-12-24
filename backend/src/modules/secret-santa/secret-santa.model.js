@@ -26,6 +26,31 @@ SecretSantaGame.init(
   },
 );
 
+/** One yearly Secret Santa for the organization. The admin sets the draw date and time. */
+export class SecretSantaSeason extends Model {}
+
+SecretSantaSeason.init(
+  {
+    id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+    organizationId: { type: DataTypes.UUID, allowNull: false },
+    year: { type: DataTypes.INTEGER, allowNull: false },
+    /** Instant of the draw, stored in UTC. */
+    drawAt: { type: DataTypes.DATE, allowNull: false },
+    /** Time zone the admin used when choosing the date and time. */
+    timezone: { type: DataTypes.STRING(64), allowNull: false, defaultValue: 'UTC' },
+    scheduledById: { type: DataTypes.UUID, allowNull: true },
+    /** Chosen when the draw is scheduled. At the draw time, matches are emailed or opened in the app. */
+    emailMembers: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    endedAt: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: 'SecretSantaSeason',
+    tableName: 'secret_santa_seasons',
+    indexes: [{ unique: true, fields: ['organization_id', 'year'] }],
+  },
+);
+
 /** One person in a draw, the email used, and who they gift. */
 export class SecretSantaParticipant extends Model {}
 

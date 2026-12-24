@@ -11,7 +11,8 @@ export const workdayPreviewLinkFor = (slug) =>
   slug ? appUrl(`/workday?org=${encodeURIComponent(slug)}`) : appUrl('/workday');
 
 /** Mail clients fetch images through their own servers, so images on a local address would show as broken. */
-const canLoadImages = () => !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(appUrl());
+const isPublicAppUrl = () => !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(appUrl());
+const canLoadImages = () => isPublicAppUrl();
 
 const FONT = "'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif";
 const BRAND = '#4f46e5';
@@ -346,10 +347,13 @@ export const secretSantaEmail = ({ recipientName, giftFor, teamName, gameName })
   const gift = escapeHtml(giftFor);
   const team = escapeHtml(teamName);
   const draw = escapeHtml(gameName || 'Secret Santa');
-  const openUrl = appUrl('/secret-santa');
+  const openUrl = isPublicAppUrl() ? appUrl('/secret-santa') : '';
+  const openAction = openUrl
+    ? `<a href="${openUrl}" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 18px;border-radius:999px">Open Secret Santa</a>`
+    : `<p style="margin:0;font-size:14px;line-height:1.6;color:#d6d3cd">Open Vector and go to Secret Santa to see your match.</p>`;
   return {
     subject: 'Your Secret Santa match is ready',
-    text: `Hi ${recipientName}, your Secret Santa match for ${teamName} is ${giftFor}. Keep it to yourself. Open ${openUrl}`,
+    text: `Hi ${recipientName}, your Secret Santa match for ${teamName} is ${giftFor}. Keep it to yourself.${openUrl ? ` Open ${openUrl}` : ' Open Vector and go to Secret Santa.'}`,
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Your Secret Santa match is ready</title></head>
 <body style="margin:0;padding:0;background:#f6f1ea;font-family:${FONT};color:#1c1917">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0">Your Secret Santa match for ${team} is ready.</div>
@@ -368,11 +372,11 @@ export const secretSantaEmail = ({ recipientName, giftFor, teamName, gameName })
             </table>
           </td></tr>
           <tr><td style="padding:0 28px 28px">
-            <a href="${openUrl}" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 18px;border-radius:999px">Open Secret Santa</a>
+            ${openAction}
           </td></tr>
         </table>
       </td></tr>
-      <tr><td style="padding:18px 8px 0;font-size:12px;line-height:1.6;color:#78716c">Keep this to yourself. This email was sent only to you.</td></tr>
+      <tr><td style="padding:18px 8px 0;font-size:12px;line-height:1.6;color:#78716c">You received this because your team released Secret Santa. Keep this to yourself. This email was sent only to you.</td></tr>
     </table>
   </td></tr></table>
 </body></html>`,

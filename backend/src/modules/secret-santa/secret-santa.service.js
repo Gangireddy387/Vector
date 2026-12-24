@@ -4,19 +4,226 @@ import {
   OrganizationMember,
   SecretSantaGame,
   SecretSantaParticipant,
+  SecretSantaSeason,
   Team,
   TeamMember,
   User,
 } from '../../database/models.js';
 import { ApiError } from '../../shared/errors/api-error.js';
+import { logger } from '../../shared/logger.js';
+import { emitToUser } from '../../shared/realtime/socket.js';
 import { sendEmail } from '../../shared/services/email.service.js';
 import { secretSantaEmail } from '../../shared/services/email-templates.js';
+import { isValidTimeZone, localDateTime, zonedTimeToUtc } from '../../shared/utils/timezone.js';
 import { notifyUsers } from '../notifications/notification.service.js';
 import { USER_SUMMARY_ATTRIBUTES } from '../users/user.model.js';
+import { removeSeasonCalendar, syncSeasonCalendar } from './secret-santa.calendar.js';
 import { shuffleAssignments } from './secret-santa.shuffle.js';
 
 const OPEN = ['draft', 'shuffled', 'sent'];
 const usableEmail = (email) => Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !email.endsWith('@deleted.invalid'));
+
+function publicSeason(season) {
+  if (!season) return null;
+  const local = localDateTime(season.timezone, season.drawAt);
+  return {
+    id: season.id,
+    year: season.year,
+    date: local.date,
+    time: local.time,
+    timezone: season.timezone,
+    drawAt: season.drawAt,
+    emailMembers: Boolean(season.emailMembers),
+    endedAt: season.endedAt,
+  };
+}
+
+async function closeStaleSeason(season) {
+  if (!season || season.endedAt) return season;
+  const yearNow = Number(localDateTime(season.timezone).date.slice(0, 4));
+  if (season.year >= yearNow) return season;
+  await season.update({ endedAt: new Date() });
+  await syncSeasonCalendar(season);
+  return season;
+}
+
+async function currentSeason(organizationId) {
+  const open = await SecretSantaSeason.findOne({
+    where: { organizationId, endedAt: null },
+    order: [['year', 'DESC']],
+  });
+  if (open) return closeStaleSeason(open);
+  const year = Number(localDateTime('UTC').date.slice(0, 4));
+  return SecretSantaSeason.findOne({ where: { organizationId, year } });
+}
+
+function drawHasOpened(season) {
+  return Boolean(season && !season.endedAt && season.drawAt.getTime() <= Date.now());
+}
+
+/** When the scheduled time arrives, shuffle every team and release matches by email or in the app. */
+export async function ensureSeasonDraws(organizationId) {
+  const season = await currentSeason(organizationId);
+  if (!drawHasOpened(season)) return 0;
+  const teams = await Team.findAll({ where: { organizationId }, attributes: ['id'] });
+  let started = 0;
+  for (const team of teams) {
+    const existing = await SecretSantaGame.findOne({
+      where: { organizationId, teamId: team.id, status: { [Op.in]: OPEN } },
+    });
+    try {
+      let drawId = existing?.id;
+      if (!drawId) {
+        const { eligible } = await teamPeople(organizationId, team.id);
+        if (eligible.length < 3) continue;
+        const draw = await createDraw(organizationId, season.scheduledById, { teamId: team.id });
+        drawId = draw.id;
+      }
+      const current = await SecretSantaGame.findByPk(drawId);
+      if (!current || current.status === 'closed') continue;
+      if (current.status === 'sent') {
+        if (season.emailMembers && (await retryUnsentMail(current))) started += 1;
+        continue;
+      }
+      if (current.status === 'draft') await shuffleDraw(organizationId, current.id);
+      await sendDraw(organizationId, drawId, Boolean(season.emailMembers));
+      started += 1;
+    } catch (error) {
+      const released = await SecretSantaGame.findOne({
+        where: { organizationId, teamId: team.id, status: { [Op.in]: ['sent', 'closed'] } },
+      });
+      if (error?.status === 409 || released) continue;
+      logger.error('secret santa draw failed', { area: 'secret-santa', organizationId, teamId: team.id, error });
+    }
+  }
+  if (started) await publishSeasonUpdate(organizationId);
+  return started;
+}
+
+/** Starts every organization whose Secret Santa time has arrived. */
+export async function runDueSecretSantaDraws() {
+  const seasons = await SecretSantaSeason.findAll({
+    where: { endedAt: null, drawAt: { [Op.lte]: new Date() } },
+    attributes: ['organizationId'],
+  });
+  let started = 0;
+  for (const season of seasons) started += await ensureSeasonDraws(season.organizationId);
+  return started;
+}
+
+/** Season state for the menu, the calendar, and the Secret Santa page. */
+export async function getSeasonState(organizationId, { isAdmin }) {
+  await ensureSeasonDraws(organizationId);
+  const season = await currentSeason(organizationId);
+  if (season?.endedAt) await removeSeasonCalendar(season.id);
+  const open = Boolean(season && !season.endedAt);
+  const started = drawHasOpened(season);
+  return {
+    season: publicSeason(season),
+    menuVisible: isAdmin ? open : started,
+    drawOpen: started,
+    canSchedule: Boolean(isAdmin),
+    canEnd: Boolean(isAdmin && open),
+  };
+}
+
+async function requireOpenSeason(organizationId) {
+  const season = await currentSeason(organizationId);
+  if (!season || season.endedAt) throw ApiError.badRequest('Schedule this year’s Secret Santa first');
+  return season;
+}
+
+async function activeMemberIds(organizationId) {
+  const rows = await OrganizationMember.findAll({
+    where: { organizationId, status: 'active' },
+    attributes: ['userId'],
+    raw: true,
+  });
+  return rows.map((row) => row.userId);
+}
+
+/** Tells every open app session that Secret Santa changed, so the page and menu update without a refresh. */
+async function publishSeasonUpdate(organizationId) {
+  const userIds = await activeMemberIds(organizationId);
+  for (const userId of userIds) emitToUser(userId, 'secret-santa:updated', { organizationId });
+}
+
+/** Sends again to anyone whose match mail failed or never left. */
+async function retryUnsentMail(game) {
+  const waiting = (await loadParticipants(game.id)).filter((row) => row.emailStatus !== 'sent' && row.emailStatus !== 'skipped');
+  if (!waiting.length) return false;
+  const team = await findTeam(game.organizationId, game.teamId);
+  await deliver(game, team.name, waiting);
+  return true;
+}
+
+export async function scheduleSeason(organizationId, actor, { date, time, sendEmail }) {
+  const timezone = isValidTimeZone(actor.timezone) ? actor.timezone : 'UTC';
+  const year = Number(date.slice(0, 4));
+  const yearNow = Number(localDateTime(timezone).date.slice(0, 4));
+  if (year < yearNow || year > yearNow + 1) throw ApiError.badRequest('Choose a draw date this year or next year');
+  const drawAt = zonedTimeToUtc(date, time, timezone);
+  if (Number.isNaN(drawAt.getTime())) throw ApiError.badRequest('Choose a valid draw date and time');
+
+  const existingYear = await SecretSantaSeason.findOne({ where: { organizationId, year } });
+  const open = await SecretSantaSeason.findOne({ where: { organizationId, endedAt: null } });
+  if (open && open.year !== year) throw ApiError.conflict(`Cancel Secret Santa ${open.year} before scheduling ${year}`);
+
+  if (existingYear?.endedAt) await clearSeasonDraws(organizationId);
+
+  const season = existingYear
+    ? await existingYear.update({ drawAt, timezone, scheduledById: actor.id, emailMembers: Boolean(sendEmail), endedAt: null })
+    : await SecretSantaSeason.create({
+        organizationId,
+        year,
+        drawAt,
+        timezone,
+        scheduledById: actor.id,
+        emailMembers: Boolean(sendEmail),
+      });
+
+  await syncSeasonCalendar(season);
+  const local = localDateTime(timezone, season.drawAt);
+  await notifyUsers({
+    userIds: await activeMemberIds(organizationId),
+    actorId: actor.id,
+    type: 'secret_santa',
+    title: `Secret Santa ${year} is scheduled`,
+    body: `The draw is on ${local.date} at ${local.time}. It is on the calendar.`,
+    link: '/calendar',
+    email: false,
+  });
+  await publishSeasonUpdate(organizationId);
+  return getSeasonState(organizationId, { isAdmin: true });
+}
+
+async function clearSeasonDraws(organizationId) {
+  const games = await SecretSantaGame.findAll({ where: { organizationId }, attributes: ['id'], raw: true });
+  const ids = games.map((game) => game.id);
+  if (!ids.length) return;
+  await SecretSantaParticipant.destroy({ where: { gameId: { [Op.in]: ids } } });
+  await SecretSantaGame.destroy({ where: { id: { [Op.in]: ids } } });
+}
+
+/** Cancels this year’s draw for everyone and leaves the year free to schedule again. */
+export async function endSeason(organizationId) {
+  const season = await currentSeason(organizationId);
+  if (!season) throw ApiError.badRequest('There is no Secret Santa draw to cancel');
+  await clearSeasonDraws(organizationId);
+  await removeSeasonCalendar(season.id);
+  await season.destroy();
+  await notifyUsers({
+    userIds: await activeMemberIds(organizationId),
+    actorId: null,
+    type: 'secret_santa',
+    title: 'Secret Santa was cancelled',
+    body: 'This year’s draw was removed for everyone. It can be scheduled again.',
+    link: '/calendar',
+    email: false,
+  });
+  await publishSeasonUpdate(organizationId);
+  return getSeasonState(organizationId, { isAdmin: true });
+}
 
 async function findTeam(organizationId, teamId) {
   const team = await Team.findOne({
@@ -96,6 +303,7 @@ async function adminDraw(game) {
 
 /** Teams the admin can run, with the open draw on each. */
 export async function listAdminOverview(organizationId) {
+  await ensureSeasonDraws(organizationId);
   const teams = await Team.findAll({
     where: { organizationId },
     include: [{ model: Department, as: 'department', attributes: ['id', 'name'] }],
@@ -139,6 +347,7 @@ export async function getAdminDraw(organizationId, drawId) {
 }
 
 export async function createDraw(organizationId, actorId, { teamId, name }) {
+  await requireOpenSeason(organizationId);
   const team = await findTeam(organizationId, teamId);
   const existing = await SecretSantaGame.findOne({ where: { organizationId, teamId, status: { [Op.in]: OPEN } } });
   if (existing) throw ApiError.conflict('This team already has an open Secret Santa draw');
@@ -171,6 +380,7 @@ export async function setParticipants(organizationId, drawId, userIds) {
 }
 
 export async function shuffleDraw(organizationId, drawId) {
+  await requireOpenSeason(organizationId);
   const game = await findGame(organizationId, drawId);
   if (!['draft', 'shuffled'].includes(game.status)) throw ApiError.badRequest('This draw has already been released');
   const participants = await SecretSantaParticipant.findAll({ where: { gameId: game.id } });
@@ -194,7 +404,7 @@ export async function shuffleDraw(organizationId, drawId) {
       actorId: null,
       type: 'secret_santa',
       title: 'Secret Santa is underway',
-      body: `${team.name} has a sealed draw. Your match appears after the admin releases it.`,
+      body: `${team.name} has a Secret Santa draw. Your match opens at the scheduled time.`,
       link: '/secret-santa',
       email: false,
     });
@@ -219,7 +429,6 @@ async function deliver(game, teamName, participants) {
           gameName: game.name,
         }),
       });
-      // Local development logs the message when SendGrid is not configured; that still counts as sent.
       const ok = Boolean(result?.delivered || result?.dryRun);
       await row.update({ emailStatus: ok ? 'sent' : 'failed' });
     } catch {
@@ -229,6 +438,8 @@ async function deliver(game, teamName, participants) {
 }
 
 export async function sendDraw(organizationId, drawId, sendEmail) {
+  const season = await requireOpenSeason(organizationId);
+  if (!drawHasOpened(season)) throw ApiError.badRequest('Release the draw at the scheduled Secret Santa time');
   const game = await findGame(organizationId, drawId);
   if (game.status !== 'shuffled') throw ApiError.badRequest('Shuffle the draw before releasing it');
   const team = await findTeam(organizationId, game.teamId);
@@ -256,10 +467,10 @@ export async function sendDraw(organizationId, drawId, sendEmail) {
 export async function resendFailed(organizationId, drawId) {
   const game = await findGame(organizationId, drawId);
   if (game.status !== 'sent') throw ApiError.badRequest('Release the draw before emailing matches');
+  if (!game.emailMembers) throw ApiError.badRequest('This draw was set to stay in the app');
   const team = await findTeam(organizationId, game.teamId);
   const waiting = (await loadParticipants(game.id)).filter((row) => row.emailStatus !== 'sent');
   await deliver(game, team.name, waiting);
-  await game.update({ emailMembers: true });
   return adminDraw(game);
 }
 
@@ -290,8 +501,11 @@ export async function removeHistory(organizationId, drawId) {
   return { id: game.id };
 }
 
-/** Draws this person is in. The match is included only after the admin releases it. */
+/** Draws this person is in. The match is included only after the scheduled release. */
 export async function listMyDraws(organizationId, userId) {
+  await ensureSeasonDraws(organizationId);
+  const season = await currentSeason(organizationId);
+  if (!drawHasOpened(season) && !(season?.endedAt)) return { draws: [] };
   const rows = await SecretSantaParticipant.findAll({
     where: { userId },
     include: [
@@ -335,6 +549,9 @@ export async function deleteDrawsForTeam(teamId) {
 
 /** Removes every draw in an organization. */
 export async function deleteDrawsForOrganization(organizationId, transaction) {
+  const seasons = await SecretSantaSeason.findAll({ where: { organizationId }, attributes: ['id'], raw: true, transaction });
+  for (const season of seasons) await removeSeasonCalendar(season.id);
+  await SecretSantaSeason.destroy({ where: { organizationId }, transaction });
   const games = await SecretSantaGame.findAll({ where: { organizationId }, attributes: ['id'], raw: true, transaction });
   const ids = games.map((game) => game.id);
   if (!ids.length) return;

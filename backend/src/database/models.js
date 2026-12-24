@@ -39,7 +39,7 @@ import { Organization, OrganizationMember } from '../modules/organizations/organ
 import { OrganizationRole } from '../modules/organizations/organization-role.model.js';
 import { Plan } from '../modules/plans/plan.model.js';
 import { Department, Team, TeamMember } from '../modules/departments/department.model.js';
-import { SecretSantaGame, SecretSantaParticipant } from '../modules/secret-santa/secret-santa.model.js';
+import { SecretSantaGame, SecretSantaParticipant, SecretSantaSeason } from '../modules/secret-santa/secret-santa.model.js';
 import { CalendarEvent } from '../modules/calendar/calendar-event.model.js';
 import { CalendarConnection, MeetingCalendarLink } from '../modules/calendar/calendar-connection.model.js';
 import { SupportMessage } from '../modules/support/support-message.model.js';
@@ -98,6 +98,11 @@ Team.belongsTo(User, { as: 'lead', foreignKey: 'leadId', onDelete: 'SET NULL' })
 Team.belongsToMany(User, { through: TeamMember, as: 'members', foreignKey: 'teamId', otherKey: 'userId' });
 User.belongsToMany(Team, { through: TeamMember, as: 'teams', foreignKey: 'userId', otherKey: 'teamId' });
 Team.hasMany(TeamMember, { as: 'memberships', foreignKey: 'teamId', ...cascade });
+Organization.hasMany(SecretSantaSeason, { as: 'secretSantaSeasons', foreignKey: 'organizationId', ...cascade });
+SecretSantaSeason.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
+SecretSantaSeason.belongsTo(User, { as: 'scheduledBy', foreignKey: 'scheduledById', onDelete: 'SET NULL' });
+CalendarEvent.belongsTo(SecretSantaSeason, { as: 'secretSantaSeason', foreignKey: 'secretSantaSeasonId', constraints: false });
+SecretSantaSeason.hasMany(CalendarEvent, { as: 'calendarEvents', foreignKey: 'secretSantaSeasonId', constraints: false });
 Organization.hasMany(SecretSantaGame, { as: 'secretSantaGames', foreignKey: 'organizationId', ...cascade });
 SecretSantaGame.belongsTo(Organization, { as: 'organization', foreignKey: 'organizationId' });
 Team.hasMany(SecretSantaGame, { as: 'secretSantaGames', foreignKey: 'teamId', ...cascade });
@@ -513,6 +518,7 @@ export {
   TeamMember,
   SecretSantaGame,
   SecretSantaParticipant,
+  SecretSantaSeason,
   CalendarEvent,
   SupportMessage,
   Conversation,

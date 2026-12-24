@@ -14,6 +14,7 @@ import { sendStandupDigests } from '../modules/standups/standup-digest.job.js';
 import { sendStandupReminders } from '../modules/standups/standup-reminder.job.js';
 import { purgeExpiredMessages } from '../modules/support/support.service.js';
 import { runDataRetention } from '../modules/organizations/data-retention.service.js';
+import { runDueSecretSantaDraws } from '../modules/secret-santa/secret-santa.service.js';
 import { logger } from '../shared/logger.js';
 import { recordFail, recordOk } from '../shared/ops/signals.js';
 
@@ -34,6 +35,7 @@ const JOBS = [
   { name: 'idle-meetings', schedule: '*/2 * * * *', run: settleIdleMeetings },
   { name: 'meeting-series', schedule: '* * * * *', run: continueMeetingSeries },
   { name: 'meeting-reminders', schedule: '* * * * *', run: sendMeetingReminders },
+  { name: 'secret-santa-draws', schedule: '* * * * *', run: runDueSecretSantaDraws },
   // Moves, cancellations and RSVPs from hosts' connected Google / Microsoft calendars.
   { name: 'calendar-sync', schedule: '*/5 * * * *', run: async () => (await syncFromCalendars()).changed },
   // Summaries, chapters, search index and recaps for meetings that ended.

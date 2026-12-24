@@ -167,6 +167,8 @@ const ADDED_COLUMNS = [
   { table: 'hr_settings', column: 'annual_paid_leave_days', definition: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 18 } },
   { table: 'secret_santa_games', column: 'email_members', definition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false } },
   { table: 'secret_santa_participants', column: 'confirmed_at', definition: { type: DataTypes.DATE, allowNull: true } },
+  { table: 'calendar_events', column: 'secret_santa_season_id', definition: { type: DataTypes.UUID, allowNull: true } },
+  { table: 'secret_santa_seasons', column: 'email_members', definition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false } },
 ];
 
 /** Single-column unique constraints that became scoped to an organization. */

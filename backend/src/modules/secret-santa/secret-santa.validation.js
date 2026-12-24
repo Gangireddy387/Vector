@@ -14,3 +14,9 @@ export const participantsSchema = z.object({
 export const sendDrawSchema = z.object({
   sendEmail: z.boolean(),
 });
+
+export const scheduleSeasonSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the YYYY-MM-DD format'),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use the HH:mm format'),
+  sendEmail: z.boolean(),
+});

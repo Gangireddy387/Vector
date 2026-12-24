@@ -40,9 +40,12 @@ const now = computed(() => clockIn(auth.user?.timezone, tick.value))
 
 const editing = computed(() => target.value?.event ?? null)
 /** Meeting and task-due entries are mirrored from elsewhere; editing them here would be overwritten. */
-const isLinked = computed(() => Boolean(editing.value?.meetingId || editing.value?.issueId))
-const linkedKind = computed(() => (editing.value?.meetingId ? 'meeting' : editing.value?.issueId ? 'task' : null))
+const isLinked = computed(() => Boolean(editing.value?.meetingId || editing.value?.issueId || editing.value?.secretSantaSeasonId))
+const linkedKind = computed(() =>
+  editing.value?.meetingId ? 'meeting' : editing.value?.issueId ? 'task' : editing.value?.secretSantaSeasonId ? 'Secret Santa draw' : null,
+)
 const linkedTo = computed(() => {
+  if (editing.value?.secretSantaSeasonId) return { name: 'secret-santa' as const }
   if (editing.value?.meetingId) return { name: 'meeting-room' as const, params: { meetingId: editing.value.meetingId } }
   // Issue-due events are titled "KEY · …"; that key opens the task.
   const key = editing.value?.issueId ? /^([A-Z][A-Z0-9]+-\d+)\s*·/.exec(editing.value.title)?.[1] : null

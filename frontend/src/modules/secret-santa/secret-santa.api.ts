@@ -40,6 +40,25 @@ export interface AdminDraw {
   }>
 }
 
+export interface SantaSeason {
+  id: string
+  year: number
+  date: string
+  time: string
+  timezone: string
+  drawAt: string
+  endedAt: string | null
+  emailMembers: boolean
+}
+
+export interface SeasonState {
+  season: SantaSeason | null
+  menuVisible: boolean
+  drawOpen: boolean
+  canSchedule: boolean
+  canEnd: boolean
+}
+
 export interface MyDraw {
   id: string
   name: string
@@ -51,6 +70,10 @@ export interface MyDraw {
 }
 
 export const secretSantaApi = {
+  season: () => http.get<SeasonState>('/secret-santa/season').then((r) => r.data),
+  schedule: (date: string, time: string, sendEmail: boolean) =>
+    http.put<SeasonState>('/secret-santa/schedule', { date, time, sendEmail }).then((r) => r.data),
+  endSeason: () => http.post<SeasonState>('/secret-santa/schedule/end').then((r) => r.data),
   me: () => http.get<{ draws: MyDraw[] }>('/secret-santa/me').then((r) => r.data.draws),
   admin: () => http.get<{ teams: AdminTeam[] }>('/secret-santa/admin').then((r) => r.data.teams),
   draw: (drawId: string) => http.get<AdminDraw>(`/secret-santa/draws/${drawId}`).then((r) => r.data),

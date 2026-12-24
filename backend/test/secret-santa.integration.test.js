@@ -72,6 +72,61 @@ const asMember = (method, url, body) => call(method, url, body, members[0].token
 describe('secret santa', () => {
   let drawId;
 
+  it('keeps Secret Santa yearly, hides the member menu until the draw time, and puts the draw on the calendar', async () => {
+    const before = await asMember('GET', '/secret-santa/season');
+    assert.equal(before.status, 200, JSON.stringify(before.body));
+    assert.equal(before.body.menuVisible, false);
+    assert.equal(before.body.season, null);
+
+    const blocked = await asOwner('POST', '/secret-santa/draws', { teamId });
+    assert.equal(blocked.status, 400);
+
+    const memberSchedule = await asMember('PUT', '/secret-santa/schedule', { date: '2026-12-24', time: '10:00', sendEmail: false });
+    assert.equal(memberSchedule.status, 403);
+
+    const missingChoice = await asOwner('PUT', '/secret-santa/schedule', { date: '2026-12-24', time: '10:00' });
+    assert.equal(missingChoice.status, 400);
+
+    const soon = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const futureDate = soon.toISOString().slice(0, 10);
+    const futureTime = soon.toISOString().slice(11, 16);
+    const later = await asOwner('PUT', '/secret-santa/schedule', { date: futureDate, time: futureTime, sendEmail: false });
+    assert.equal(later.status, 200, JSON.stringify(later.body));
+    assert.equal(later.body.menuVisible, true);
+    assert.equal(later.body.drawOpen, false);
+    assert.equal(later.body.season.emailMembers, false);
+
+    const memberWaiting = await asMember('GET', '/secret-santa/season');
+    assert.equal(memberWaiting.status, 200, JSON.stringify(memberWaiting.body));
+    assert.equal(memberWaiting.body.menuVisible, false);
+    assert.equal(memberWaiting.body.drawOpen, false);
+    assert.equal(memberWaiting.body.season.date, futureDate);
+
+    const calendar = await asMember('GET', `/calendar/events?from=${futureDate}&to=${futureDate}`);
+    if (calendar.status === 200) {
+      assert.ok(calendar.body.events.some((event) => event.secretSantaSeasonId && event.title === 'Secret Santa draw'));
+      const linked = calendar.body.events.find((event) => event.secretSantaSeasonId);
+      const edit = await asMember('PATCH', `/calendar/events/${linked.id}`, { title: 'Changed' });
+      assert.equal(edit.status, 400);
+    } else {
+      assert.equal(calendar.status, 403);
+    }
+
+    const past = new Date(Date.now() - 60 * 60 * 1000);
+    const scheduled = await asOwner('PUT', '/secret-santa/schedule', {
+      date: past.toISOString().slice(0, 10),
+      time: past.toISOString().slice(11, 16),
+      sendEmail: true,
+    });
+    assert.equal(scheduled.status, 200, JSON.stringify(scheduled.body));
+    assert.equal(scheduled.body.drawOpen, true);
+    assert.equal(scheduled.body.season.emailMembers, true);
+
+    const memberOpen = await asMember('GET', '/secret-santa/season');
+    assert.equal(memberOpen.body.menuVisible, true);
+    assert.equal(memberOpen.body.drawOpen, true);
+  });
+
   it('lists the team for an admin and blocks members from running a draw', async () => {
     const overview = await asOwner('GET', '/secret-santa/admin');
     assert.equal(overview.status, 200, JSON.stringify(overview.body));
@@ -85,50 +140,30 @@ describe('secret santa', () => {
     assert.equal(hidden.status, 403);
   });
 
-  it('creates one open draw and keeps assignments hidden until release', async () => {
-    const created = await asOwner('POST', '/secret-santa/draws', { teamId });
-    assert.equal(created.status, 201, JSON.stringify(created.body));
-    drawId = created.body.id;
-    assert.equal(created.body.status, 'draft');
+  it('releases the draw at the scheduled time and keeps assignments hidden from the admin', async () => {
+    const overview = await asOwner('GET', '/secret-santa/admin');
+    assert.equal(overview.status, 200, JSON.stringify(overview.body));
+    const team = overview.body.teams.find((item) => item.id === teamId);
+    assert.ok(team.openDraw);
+    drawId = team.openDraw.id;
+
+    const created = await asOwner('GET', `/secret-santa/draws/${drawId}`);
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    assert.equal(created.body.status, 'sent');
+    assert.equal(created.body.emailMembers, true);
     assert.equal(created.body.participants.length, 3);
     assert.ok(created.body.participants.every((row) => row.assigned === undefined));
+    assert.ok(created.body.participants.every((row) => row.confirmedAt === null));
+    assert.ok(created.body.participants.every((row) => row.emailStatus === 'sent'));
 
     const again = await asOwner('POST', '/secret-santa/draws', { teamId });
     assert.equal(again.status, 409);
 
-    const before = await asMember('GET', '/secret-santa/me');
-    assert.equal(before.status, 200, JSON.stringify(before.body));
-    assert.equal(before.body.draws.length, 0);
+    const releasedAgain = await asOwner('POST', `/secret-santa/draws/${drawId}/send`, { sendEmail: false });
+    assert.equal(releasedAgain.status, 400);
 
     const peek = await asMember('GET', `/secret-santa/draws/${drawId}`);
     assert.equal(peek.status, 403);
-  });
-
-  it('lets members see a sealed draw, and blocks release until shuffle plus the admin choice', async () => {
-    const early = await asOwner('POST', `/secret-santa/draws/${drawId}/send`, { sendEmail: true });
-    assert.equal(early.status, 400);
-
-    const shuffled = await asOwner('POST', `/secret-santa/draws/${drawId}/shuffle`);
-    assert.equal(shuffled.status, 200, JSON.stringify(shuffled.body));
-    assert.equal(shuffled.body.status, 'shuffled');
-    assert.ok(shuffled.body.participants.every((row) => row.assigned === undefined));
-
-    const sealed = await asMember('GET', '/secret-santa/me');
-    assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
-    assert.equal(sealed.body.draws.length, 1);
-    assert.equal(sealed.body.draws[0].status, 'shuffled');
-    assert.equal(sealed.body.draws[0].giftFor, null);
-
-    const missingChoice = await asOwner('POST', `/secret-santa/draws/${drawId}/send`);
-    assert.equal(missingChoice.status, 400);
-
-    const released = await asOwner('POST', `/secret-santa/draws/${drawId}/send`, { sendEmail: true });
-    assert.equal(released.status, 200, JSON.stringify(released.body));
-    assert.equal(released.body.status, 'sent');
-    assert.equal(released.body.emailMembers, true);
-    assert.ok(released.body.participants.every((row) => row.assigned === undefined));
-    assert.ok(released.body.participants.every((row) => row.confirmedAt === null));
-    assert.ok(released.body.participants.every((row) => row.emailStatus === 'sent'));
   });
 
   it('shows each member only their own assignment after release, and records confirmation', async () => {
@@ -169,41 +204,34 @@ describe('secret santa', () => {
     assert.ok(notes.some((item) => item.type === 'secret_santa'));
   });
 
-  it('closes the released draw, then can release the next one without email', async () => {
+  it('closes the released draw, removes history, and can end the year while a draw is open', async () => {
     const closed = await asOwner('POST', `/secret-santa/draws/${drawId}/close`);
     assert.equal(closed.status, 200, JSON.stringify(closed.body));
     assert.equal(closed.body.status, 'closed');
 
     const still = await asMember('GET', '/secret-santa/me');
-    assert.equal(still.body.draws[0].status, 'closed');
+    assert.ok(still.body.draws.some((item) => item.id === drawId && item.status === 'closed'));
 
     const overview = await asOwner('GET', '/secret-santa/admin');
     const team = overview.body.teams.find((item) => item.id === teamId);
     assert.equal(team.lastClosedDraw.id, drawId);
     assert.equal(team.history[0].id, drawId);
+    assert.ok(team.openDraw);
+    const nextId = team.openDraw.id;
+
+    const next = await asOwner('GET', `/secret-santa/draws/${nextId}`);
+    assert.equal(next.status, 200, JSON.stringify(next.body));
+    assert.equal(next.body.status, 'sent');
+    assert.equal(next.body.emailMembers, true);
+    assert.ok(next.body.participants.every((row) => row.assigned === undefined));
 
     const memberRemove = await asMember('DELETE', `/secret-santa/draws/${drawId}`);
     assert.equal(memberRemove.status, 403);
-
-    const next = await asOwner('POST', '/secret-santa/draws', { teamId });
-    assert.equal(next.status, 201, JSON.stringify(next.body));
-    assert.equal(next.body.status, 'draft');
-    const nextId = next.body.id;
-
-    assert.equal((await asOwner('POST', `/secret-santa/draws/${nextId}/shuffle`)).status, 200);
-    const released = await asOwner('POST', `/secret-santa/draws/${nextId}/send`, { sendEmail: false });
-    assert.equal(released.status, 200, JSON.stringify(released.body));
-    assert.equal(released.body.emailMembers, false);
-    assert.ok(released.body.participants.every((row) => row.emailStatus === 'skipped'));
 
     const mine = await asMember('GET', '/secret-santa/me');
     const current = mine.body.draws.find((item) => item.id === nextId);
     assert.ok(current?.giftFor?.id);
     assert.equal(current.confirmedAt, null);
-
-    const emailed = await asOwner('POST', `/secret-santa/draws/${nextId}/resend`);
-    assert.equal(emailed.status, 200, JSON.stringify(emailed.body));
-    assert.ok(emailed.body.participants.every((row) => row.emailStatus === 'sent'));
 
     const openRemove = await asOwner('DELETE', `/secret-santa/draws/${nextId}`);
     assert.equal(openRemove.status, 400);
@@ -219,8 +247,40 @@ describe('secret santa', () => {
     const afterTeam = after.body.teams.find((item) => item.id === teamId);
     assert.equal(afterTeam.history.length, 0);
     assert.equal(afterTeam.lastClosedDraw, null);
+    assert.equal(afterTeam.openDraw.id, nextId);
 
     const mineAfter = await asMember('GET', '/secret-santa/me');
     assert.equal(mineAfter.body.draws.some((item) => item.id === drawId), false);
+
+    const ended = await asOwner('POST', '/secret-santa/schedule/end');
+    assert.equal(ended.status, 200, JSON.stringify(ended.body));
+    assert.equal(ended.body.menuVisible, false);
+    const hidden = await asMember('GET', '/secret-santa/season');
+    assert.equal(hidden.body.menuVisible, false);
+
+    const from = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const to = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const endedCalendar = await asMember('GET', `/calendar/events?from=${from}&to=${to}`);
+    if (endedCalendar.status === 200) {
+      assert.equal(endedCalendar.body.events.some((event) => event.secretSantaSeasonId), false);
+    } else {
+      assert.equal(endedCalendar.status, 403);
+    }
+
+    const removedDraw = await asOwner('GET', `/secret-santa/draws/${nextId}`);
+    assert.equal(removedDraw.status, 404);
+
+    const memberAfter = await asMember('GET', '/secret-santa/me');
+    assert.equal(memberAfter.status, 200, JSON.stringify(memberAfter.body));
+    assert.equal(memberAfter.body.draws.length, 0);
+
+    const reschedule = await asOwner('PUT', '/secret-santa/schedule', {
+      date: new Date().toISOString().slice(0, 10),
+      time: '12:00',
+      sendEmail: false,
+    });
+    assert.equal(reschedule.status, 200, JSON.stringify(reschedule.body));
+    assert.equal(reschedule.body.menuVisible, true);
+    assert.equal(reschedule.body.season.emailMembers, false);
   });
 });

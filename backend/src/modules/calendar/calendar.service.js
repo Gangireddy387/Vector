@@ -156,12 +156,17 @@ async function loadOwnEvent(organizationId, ownerId, eventId) {
   return event;
 }
 
+function assertEditable(event) {
+  if (event.secretSantaSeasonId) throw ApiError.badRequest('The Secret Santa draw time is set by the organization admin');
+}
+
 /**
  * Past events stay editable (notes, status, title) so they can be tracked, but an event can only be moved to a day
  * and time that are still ahead, and only marked done once it has started.
  */
 export async function updateEvent(organizationId, owner, eventId, changes) {
   const event = await loadOwnEvent(organizationId, owner.id, eventId);
+  assertEditable(event);
   if (changes.projectId !== undefined && changes.projectId !== event.projectId) await assertProjectAccess(organizationId, owner.id, changes.projectId);
 
   const next = { ...changes };
@@ -184,6 +189,7 @@ export async function updateEvent(organizationId, owner, eventId, changes) {
 /** `following` removes this event and the later repeats in its series. Answers with the ids that were removed. */
 export async function deleteEvent(organizationId, ownerId, eventId, scope) {
   const event = await loadOwnEvent(organizationId, ownerId, eventId);
+  assertEditable(event);
   const where =
     scope === 'following' && event.seriesId
       ? { organizationId, ownerId, seriesId: event.seriesId, date: { [Op.gte]: event.date } }
